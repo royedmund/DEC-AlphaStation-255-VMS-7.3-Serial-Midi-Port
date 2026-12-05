@@ -1,61 +1,115 @@
-// CSIRAC Heritage Edition. Node.js: node CSIRAC.js ../MACHINE/ACMSDEMO.MID ACMSDEMO.MID
-function csiracEdition(input){
-  const Q=96, start=20*Q, shift=36*Q, ev=Array.from({length:10},()=>[]);let order=0;
-  const be=(n,k)=>Array.from({length:k},(_,i)=>(n>>>(8*(k-i-1)))&255);
-  const read32=(a,i)=>a[i]*16777216+a[i+1]*65536+a[i+2]*256+a[i+3];
-  const ascii=s=>Array.from(s,c=>c.charCodeAt(0)&127);
-  const vlq=n=>{if(n<0)throw Error('negative delta');let a=[n&127];while((n>>=7)>0)a.unshift((n&127)|128);return a};
-  const put=(tr,t,bytes,p=1)=>{if(!Number.isInteger(t)||t<0||t>=shift)throw Error('prefix bounds');ev[tr].push({t,bytes,p,order:order++})};
-  const meta=(tr,t,k,s)=>put(tr,t,[255,k,...vlq(s.length),...ascii(s)],0);
-  const ch=tr=>tr===9?9:tr-1;
-  const pg=(tr,t,p)=>put(tr,t,[192+ch(tr),p]);
-  const cc=(tr,t,k,v)=>put(tr,t,[176+ch(tr),k,v]);
-  const bend=(tr,t,v)=>put(tr,t,[224+ch(tr),v&127,v>>7]);
-  const note=(tr,t,p,d,v)=>{put(tr,t,[144+ch(tr),p,v],3);put(tr,t+d,[128+ch(tr),p,0],0)};
-  const init=(tr,t,p,vol,pan)=>{pg(tr,t,p);cc(tr,t,7,vol);cc(tr,t,10,pan);cc(tr,t,11,127);cc(tr,t,91,0);cc(tr,t,93,0);cc(tr,t,1,0);bend(tr,t,8192)};
-  meta(0,0,3,'CSIRAC 1951 - Boot Sequence: A Digital Odyssey');
-  put(0,0,[255,81,3,7,161,32],0); // 120 BPM; 20 beats = exactly 10 s
-  meta(0,0,6,'1951 - CSIRAC / Colonel Bogey');
-  meta(0,start,6,'Electronic expansion - valves to tape drives');
-  init(1,0,80,95,64);
-  // First strain, freely rendered from Alford's public-domain piano score;
-  // no audio sample or claim of an exact CSIRAC tape transcription.
-  const phrase=[[0,69,1],[1,66,.5],[5,66,1],[6,68,1],[7,69,1],[8,78,1],[10,78,1],[12,74,4],[16,69,1],[17,66,.5]];
-  for(const [b,p,d] of phrase)note(1,Math.round(b*Q),p,Math.round(d*Q*.81),79);
-  // 8-second bridge, square melody develops into electronic march.
-  init(2,start,81,85,67);init(3,start,38,93,64);init(4,start,10,61,38);
-  init(5,start,62,72,83);init(6,start,125,101,78);init(7,start,80,85,24);init(8,start,103,81,94);
-  cc(9,start,7,100);cc(9,start,91,0);cc(9,start,93,0);
-  const roots=[45,42,50,52], triads=[[57,61,64],[54,57,61],[50,54,57],[52,56,59]];
-  const lead=[[69,66,0,66,68,69,78,78],[74,0,73,71,69,71,73,0],[76,73,69,66,69,73,76,78],[76,74,73,71,69,68,66,69]];
-  for(let bar=0;bar<4;bar++){let t=start+bar*4*Q;
-    for(let j=0;j<8;j++){let u=t+j*48,p=lead[bar][j];if(p)note(2,u,p,35,90+(j%2)*8);
-      note(3,u,roots[bar]+(j%4===3?12:0),35,82+(j%2)*8);
-      note(4,u+12,triads[bar][j%3]+12,13,65);
-      note(9,u+18,[75,76,77][(j+bar)%3],6,76+j%3*8);
-      if(j%2===0)note(9,u,36,18,91);else note(9,u,42,10,63);
-      if(j===2||j===6)note(9,u,38,12,85);
-      // short terminal bleeps between musical attacks
-      for(let k=0;k<2;k++){let x=u+26+k*10;bend(7,x,k?11600:4100);note(7,x,83+(j*7+bar*3+k*11)%21,5,75+k*9);bend(7,x+6,8192)}
+// CSIRAC Heritage Edition - Colonel Bogey: Electronic Warp
+// Node.js: node CSIRAC.js ACMSDEMO.MID
+function csiracEdition(){
+ const Q=96, tracks=Array.from({length:10},()=>[]);let order=0;
+ const be=(n,k)=>Array.from({length:k},(_,i)=>(n>>>(8*(k-i-1)))&255);
+ const ascii=s=>Array.from(s,c=>c.charCodeAt(0)&127);
+ const vlq=n=>{if(!Number.isInteger(n)||n<0||n>0xfffffff)throw Error('VLQ');let a=[n&127];while((n>>>=7)>0)a.unshift((n&127)|128);return a};
+ const ch=tr=>tr===9?9:tr-1;
+ const put=(tr,b,bytes,p=1)=>{let t=Math.round(b*Q);if(t<0)throw Error('negative tick');tracks[tr].push({t,bytes,p,order:order++})};
+ const meta=(tr,b,k,s)=>put(tr,b,[255,k,...vlq(s.length),...ascii(s)],0);
+ const tempo=(b,bpm)=>put(0,b,[255,81,3,...be(Math.round(60000000/bpm),3)],0);
+ const cc=(tr,b,k,v)=>put(tr,b,[176+ch(tr),k,v]);
+ const pg=(tr,b,p)=>put(tr,b,[192+ch(tr),p]);
+ const bend=(tr,b,v)=>put(tr,b,[224+ch(tr),v&127,v>>7]);
+ const note=(tr,b,n,d,v)=>{if(n<0||n>127||d<=0||v<1||v>127)throw Error('note range');put(tr,b,[144+ch(tr),n,v],3);put(tr,b+d,[128+ch(tr),n,0],0)};
+ const init=(tr,b,p,vol,pan)=>{pg(tr,b,p);cc(tr,b,7,vol);cc(tr,b,10,pan);cc(tr,b,11,127);cc(tr,b,91,0);cc(tr,b,93,0);cc(tr,b,1,0);bend(tr,b,8192)};
+ meta(0,0,3,'CSIRAC 1951 - Colonel Bogey: Electronic Warp');
+ meta(0,0,6,'1951 - CSIRAC / Colonel Bogey');tempo(0,120);
+ const names=['Square melody','Warp lead','Synth bass','Digital arpeggio','Synth harmony','Tape motor','Glitch bleeps','Sci-fi sweep','Drum machine'];
+ names.forEach((n,i)=>meta(i+1,0,3,n));
+ init(1,0,80,95,64);
+ // Exact ten-second opening from the previous CSIRAC Heritage Edition.
+ const motif=[[0,69,1],[1,66,.5],[5,66,1],[6,68,1],[7,69,1],[8,78,1],[10,78,1],[12,74,4],[16,69,1],[17,66,.5]];
+ for(const [b,n,d] of motif)note(1,b,n,Math.round(d*Q*.81)/Q,79);
+ // The original opening contour is the recurring A phrase. B is a new
+ // answer, derived from the same falling third and rising scalar figure.
+ const A=motif.slice(0,8);
+ const B=[[0,69,1],[1,66,.5],[2.5,66,.5],[3,68,.5],[3.5,69,.5],[4,76,1],[6,76,1],[8,74,1],[9,73,1],[10,71,1],[11,69,1],[12,68,1],[13,66,2.5]];
+ const sections=[
+ ['Valve to transistor',120,80,81,0,0],
+ ['Electro march',128,81,80,0,1],
+ ['Tape speed wobble',136,80,84,0,2],
+ ['Digital pop chorus',144,81,80,0,3],
+ ['Clock fault / half-time illusion',112,80,87,0,4],
+ ['Overclocked stutter',156,81,80,0,5],
+ ['Warp drive',164,80,81,2,6],
+ ['Neon reprise',144,81,80,0,7],
+ ['Final transmission',132,80,81,0,8]
+ ];
+ const chords=[[42,54,57,61],[42,54,57,61],[42,54,57,61],[50,54,57,62],[45,57,61,64],[52,56,59,64],[50,54,57,62],[42,54,57,61]];
+ init(2,20,81,70,76);init(3,20,38,90,64);init(4,20,10,56,32);
+ init(5,20,62,56,85);init(6,20,125,75,78);init(7,20,80,65,22);init(8,20,103,66,94);
+ cc(9,20,7,94);cc(9,20,91,0);cc(9,20,93,0);
+ for(let s=0;s<sections.length;s++){
+  const [name,bpm,patch,echo,key,mode]=sections[s],start=20+s*32;
+  tempo(start,bpm);meta(0,start,6,name);pg(1,start,patch);pg(2,start,echo);
+  cc(1,start,7,100);cc(1,start,1,0);cc(2,start,1,0);bend(1,start,8192);bend(2,start,8192);
+  cc(3,start,7,mode===4?75:90);cc(4,start,7,mode===4?35:56);cc(5,start,7,mode===4?65:52);
+  // Every 32-beat section restates the A motif followed by its B answer.
+  // The principal lead always retains the note order, even in chopped sections.
+  for(const [half,phrase] of [[0,A],[16,B]]){
+   for(let i=0;i<phrase.length;i++){
+    const [b,n,d]=phrase[i],t=start+half+b,p=n+key,vel=mode===4?83:96+(i%3)*5;
+    const gate=d*(mode===4?.91:.79);
+    if((mode===5||mode===6)&&i%3===1){
+     const count=Math.max(2,Math.min(6,Math.floor(d*4))),step=gate/count;
+     for(let j=0;j<count;j++){note(1,t+j*step,p,step*.66,vel-j*4);if(j%2===1)note(2,t+j*step,p+12,step*.55,65)}
+    }else{
+     note(1,t,p,gate,vel);
+     if(mode>=1&&mode!==4)note(2,t+.125,p+(mode===3||mode===7?12:0),Math.max(.09,Math.min(gate*.56,.65)),mode===6?72:60);
+     if(mode===2||mode===5||mode===6){
+      bend(1,t, i%2?5500:10500);bend(1,t+gate*.32, i%2?12700:3300);
+      bend(1,t+gate*.65, i%2?9300:11500);bend(1,t+gate+.02,8192);
+     }else if(mode===3||mode===7){bend(1,t,6500);bend(1,t+Math.min(.12,gate*.4),8192)}
     }
-    for(let j=0;j<2;j++)for(let p of triads[bar])note(5,t+j*192+48,p,65,61);
-    // tape motor spin-up and braking, variable pitch and expression
-    cc(6,t,11,12);bend(6,t,2300);note(6,t+2,37+bar,275,101);
-    for(let k=0;k<6;k++){let u=t+20+k*45;bend(6,u,[4200,7600,11800,14500,8800,3100][k]);cc(6,u,11,[37,79,127,108,65,9][k])}
-    bend(6,t+280,8192);cc(6,t+280,11,0);
-    bend(8,t+286,2700);note(8,t+287,52+bar*3,70,82);bend(8,t+325,14700);bend(8,t+360,8192);
+   }
   }
-  // Boundary: restore standard channel state before original edition begins.
-  for(let tr=1;tr<10;tr++){bend(tr,shift-8,8192);cc(tr,shift-8,121,0);cc(tr,shift-7,123,0);cc(tr,shift-6,11,127)}
-  if(String.fromCharCode(...input.slice(0,4))!=='MThd'||read32(input,4)!==6||input[9]!==1||input[11]!==10||input[13]!==96)throw Error('Expected Machine Room edition');
-  let pos=14,out=Array.from(input.slice(0,14));
-  for(let tr=0;tr<10;tr++){if(String.fromCharCode(...input.slice(pos,pos+4))!=='MTrk')throw Error('Track tag');let n=read32(input,pos+4),body=input.slice(pos+8,pos+8+n);pos+=8+n;
-    let i=0,d=0,b;do{b=body[i++];d=d*128+(b&127)}while(b&128);
-    let last=0,prefix=[];ev[tr].sort((a,b)=>a.t-b.t||a.p-b.p||a.order-b.order);
-    for(const e of ev[tr]){prefix.push(...vlq(e.t-last),...e.bytes);last=e.t}
-    prefix.push(...vlq(shift+d-last));out.push(...ascii('MTrk'),...be(prefix.length+body.length-i,4),...prefix,...body.slice(i));
+  // Fill the original motif's long rests with recognisable fragments,
+  // not an unrelated melody: octave echoes of its opening falling third.
+  if(mode!==4)for(const half of [0,16]){
+   if(half===0){for(const [j,p] of [[2.25,69],[2.75,66],[3.5,69],[4,66]])note(2,start+half+j,p+key+(mode>=3?12:0),.18,66)}
   }
-  if(pos!==input.length)throw Error('trailing data');return Uint8Array.from(out)
+  for(let bar=0;bar<8;bar++){
+   const t=start+bar*4,[root,...triad]=chords[bar].map(n=>n+key);
+   for(let j=0;j<8;j++){
+    const u=t+j*.5;
+    if(mode!==4||j%2===0)note(3,u,root+(j%4===3?12:0),mode===4?.65:.34,mode===4?77:82+(j%2)*8);
+    if(mode!==4||j%2===0)note(4,u+.25,triad[(j+bar)%3]+12,.14,58+(j%3)*5);
+    if(mode!==4||j%4===0)note(9,u,42,.075,54+(j%2)*12);
+    if(j===0||j===4||(mode>=3&&mode!==4&&j%2===0))note(9,u,36,.16,100);
+    if(j===2||j===6)note(9,u,38,.14,93);
+    if(mode>=2&&mode!==4&&j%2===1){
+     note(9,u+.25,75+(j+bar)%3,.06,62);
+     const f=u+.12; bend(7,f,mode===6?15000:4000);note(7,f,81+(bar*3+j*5)%19,.07,66);bend(7,f+.08,8192);
+    }
+   }
+   for(const n of triad)note(5,t+.07,n,mode===4?3.55:1.5,55);
+   if(mode===3||mode===7)for(const n of triad)note(5,t+2.07,n,1.25,61);
+   // Digital tape motor, pitch ramp and expression envelope; sparse enough
+   // to avoid overwhelming the lead or serial/DIN output.
+   if(bar%2===1){
+    cc(6,t,11,14);bend(6,t,2400);note(6,t+.04,38+key,1.75,85);
+    for(let k=0;k<5;k++){const u=t+.15+k*.29;bend(6,u,[4700,9000,14600,10000,3600][k]);cc(6,u,11,[45,100,118,70,18][k])}
+    bend(6,t+1.85,8192);cc(6,t+1.85,11,127);
+   }
+   if(bar===3||bar===7){bend(8,t+2.5,2700);note(8,t+2.53,57+key,1.12,76);bend(8,t+3,14300);bend(8,t+3.72,8192)}
+  }
+ }
+ // Return to the dry original motif: the computer winds back to 1951.
+ const endStart=20+sections.length*32;tempo(endStart,120);meta(0,endStart,6,'1951 - final square-wave reprise');
+ pg(1,endStart,80);cc(1,endStart,1,0);bend(1,endStart,8192);cc(1,endStart,7,95);
+ for(const [b,n,d] of A)note(1,endStart+b,n,Math.round(d*Q*.81)/Q,79);
+ note(1,endStart+16,66,1.8,76);
+ const end=endStart+19;
+ for(let tr=1;tr<10;tr++){bend(tr,end-.5,8192);cc(tr,end-.5,1,0);cc(tr,end-.5,123,0)}
+ for(let tr=0;tr<10;tr++)put(tr,end,[255,47,0],9);
+ const out=[...ascii('MThd'),...be(6,4),...be(1,2),...be(10,2),...be(Q,2)];
+ for(const tr of tracks){tr.sort((a,b)=>a.t-b.t||a.p-b.p||a.order-b.order);let last=0,body=[];
+  for(const e of tr){body.push(...vlq(e.t-last),...e.bytes);last=e.t}
+  out.push(...ascii('MTrk'),...be(body.length,4),...body);
+ }
+ return Uint8Array.from(out);
 }
 module.exports=csiracEdition;
-if(require.main===module){const fs=require('fs');fs.writeFileSync(process.argv[3]||'ACMSDEMO.MID',csiracEdition(fs.readFileSync(process.argv[2]||'../MACHINE/ACMSDEMO.MID')));}
+if(require.main===module){const fs=require('fs');fs.writeFileSync(process.argv[3]||process.argv[2]||'ACMSDEMO.MID',csiracEdition());}

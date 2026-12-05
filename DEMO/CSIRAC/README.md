@@ -6,17 +6,25 @@
 
 Australia's CSIR Mk 1, later renamed CSIRAC, pioneered real-time music on a digital computer. Programmer Geoff Hill used timed electrical pulses sent to a loudspeaker rather than a modern synthesiser. The machine performed Kenneth J. Alford's 1914 *Colonel Bogey March* at the Sydney Conference of Automatic Computing Machines in 1951 (the Victorian Heritage Register dates the conference to 7–9 August). No known contemporary recording of that performance survives. Paul Doornbusch and collaborators reconstructed its sound through surviving paper tapes, technical documentation and engineers' knowledge.
 
-The first ten seconds of our demo are a deliberately austere, monophonic GM square-wave interpretation of the familiar march, informed by the historical account and public-domain score. This is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The next eight seconds develop the tune into a layered electronic march, with synth bass, digital chirps, relay clicks, tape-drive motor pitch sweeps and percussion. Then the existing Machine Room Edition carries the listener through DEC minicomputers, VAX/VMS, Alpha and the networked future. No original recordings or samples are embedded.
+The first ten seconds retain the previous deliberately austere, monophonic GM square-wave interpretation of the familiar march. It is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The **Electronic Warp** revision now uses the opening Colonel Bogey contour throughout: each electronic section restates it and follows with a newly composed answer derived from the motif. The tempo changes, octave echoes, chopped notes, pitch bends, key shift, tape motor sweeps, synth bass, digital chirps and drum-machine grooves transform the same musical material into electronic pop. The finale returns to the dry square wave. No original recordings or samples are embedded; the separate Machine Room and original demo editions remain unchanged.
 
-| Time | Section |
-|---|---|
-| 0:00–0:10 | CSIRAC — unaccompanied square-wave Colonel Bogey motif |
-| 0:10–0:18 | Electronic expansion — melody, bass, clicks, whirs and digital pulses |
-| 0:18 onward | Original Machine Room Edition, preserved |
+| Approx. start | Section | Tempo |
+|---|---|---|
+| 0:00 | CSIRAC — dry monophonic Colonel Bogey motif | 120 BPM |
+| 0:10 | Valve to transistor | 120 BPM |
+| 0:26 | Electro march | 128 BPM |
+| 0:41 | Tape speed wobble | 136 BPM |
+| 0:55 | Digital pop chorus | 144 BPM |
+| 1:08 | Clock fault / half-time illusion | 112 BPM |
+| 1:26 | Overclocked stutter | 156 BPM |
+| 1:38 | Warp drive | 164 BPM |
+| 1:50 | Neon reprise | 144 BPM |
+| 2:03 | Final transmission | 132 BPM |
+| 2:17 | Final dry square-wave reprise | 120 BPM |
 
-GM1, SMF format 1, 10 tracks, 96 PPQN, 65,274 bytes, 188.075 seconds, 6,125 note-ons; peak 11 simultaneous MIDI notes (not a hardware partial count). No GS-specific sounds added. Target Roland SC-55 and dedicated AlphaStation Pico 2. Structural validation checks matched note events and confirms only one melodic track sounds before 10 seconds. Audible fidelity and physical SC-55/OpenVMS playback remain to be tested.
+GM1, SMF format 1, 10 tracks, 96 PPQN, 31,486 bytes, 146.988 seconds, 3,117 note-ons; peak 9 simultaneous MIDI notes (not a hardware partial count). Target Roland SC-55 and dedicated AlphaStation Pico 2; below 256 KiB upload limit. No GS-specific sounds or SysEx. Byte-level validation checked chunk boundaries, VLQs, matched note events, all ten end-of-track events, tempo changes and the monophonic opening. Physical playback and audible quality remain to be tested.
 
-Rebuild from this directory: `node CSIRAC.js ../MACHINE/ACMSDEMO.MID ACMSDEMO.MID`. Transfer in binary mode and use MIDIPLAY or MIDIVIS as described in the project README. Prior editions remain unchanged.
+Rebuild from this directory: `node CSIRAC.js ACMSDEMO.MID`. The former two-argument invocation is accepted for convenience, but the Machine Room input is no longer used. Transfer in binary mode and use MIDIPLAY or MIDIVIS as described in the project README.
 
 ## Historical references
 
