@@ -9,6 +9,9 @@
 #include <signal.h>
 #include <time.h>
 #include "MIDIPROT.H"
+#ifdef VISUAL
+#include "MIDIVIS.H"
+#endif
 #include <descrip.h>
 #include <iodef.h>
 #include <ssdef.h>
@@ -151,6 +154,14 @@ static int play(unsigned long size)
     r=command(0x50);
     if (r!=PLAYING && r!=DONE) return expect("play",r,PLAYING);
     puts("Playing - Ctrl-C requests stop (subject to VMS signal handling).");
+#ifdef VISUAL
+    if (r==PLAYING) {
+        r=visual_run(chan,&interrupted);
+        if (r==1) { cancel_session(); return -1; }
+        if (r<0) return -1;
+        r=DONE;
+    }
+#else
     while (r==PLAYING) {
         if (interrupted) { cancel_session(); return -1; }
         s=lib$wait(&pause_seconds);
@@ -159,6 +170,7 @@ static int play(unsigned long size)
         r=command(0x3f);
         if (r<0) return -1;
     }
+#endif
     if (expect("completion",r,DONE)<0) return -1;
     puts("Playback completed.");
     return 0;
@@ -225,7 +237,15 @@ int main(int argc, char **argv)
     s=sys$assign(&d,&chan,0,0);
     if (!OK(s)) { io_error("SYS$ASSIGN",s); return SS$_ABORT; }
     signal(SIGINT,on_interrupt);
+#ifdef VISUAL
+    if (!visual_open()) result=-1;
+    else if (expect("pitch telemetry capability",command(0x70),0x70)<0)
+        result=-1;
+    else result=play((unsigned long)size);
+    visual_close();
+#else
     result=play((unsigned long)size);
+#endif
     s=sys$dassgn(chan);
     if (!OK(s)) { io_error("SYS$DASSGN",s); result=-1; }
     if (result<0) {
