@@ -2,9 +2,11 @@
 
 Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3, DEC C, Roland SC-55 (GM1). Development source, not yet compiled or tested on OpenVMS.
 
-## Historical Jazz source
+## Historical OpenVMS MIDI source
 
 - [JAZZ/](JAZZ/) — original, unmodified Jazz 2.6b OpenVMS distribution and build notes; archive import is checksum-gated.
+- [ROSEGARDEN/](ROSEGARDEN/) — original Rosegarden 2.1 VMS distribution and build notes; checksum-gated archive import.
+- [TIMIDITY/](TIMIDITY/) — original TiMidity 0.2i and TiMidity++ 2.10.0 distributions and build notes; checksum-gated archive import.
 - [JAZZ-PICO/](JAZZ-PICO/) — experimental Pico adapter, separate from the original distribution.
 
 ## Project direction — 6 December 2026
