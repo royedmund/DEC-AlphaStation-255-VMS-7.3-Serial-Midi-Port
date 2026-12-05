@@ -2,6 +2,14 @@
 
 Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3, DEC C, Roland SC-55 (GM1). Development source, not yet compiled or tested on OpenVMS.
 
+## Project direction — 6 December 2026
+
+The AlphaStation 255 is our primary retro MIDI workstation platform: native OpenVMS C, DECwindows graphics, future GM1 recording, multitrack sequencing, editing and composition. The TRS-80 Model III retains its existing MIDI players, workstation experiments and real-time gaming/Star Siege role. Both use the existing universal Pico 2 architecture.
+
+- [WORKSTATION.md](WORKSTATION.md): development roadmap, platform responsibilities and deferred PCI USB/native VMS MIDI driver research.
+- [COMMISSIONING.md](COMMISSIONING.md): first hardware session, native build commands, serial baseline, high-speed test matrix and visualizer validation.
+- [Successful firmware CI](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47525898343): portable protocol tests and all four experimental baud builds passed; native VMS compile and physical tests outstanding.
+
 ## Architecture
 
 ```
