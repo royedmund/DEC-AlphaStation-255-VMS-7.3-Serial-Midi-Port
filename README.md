@@ -24,6 +24,31 @@ Roland SC-55
 
 No changes to upstream Pico firmware or TRS-80 projects; a local build-time baud allowlist extension enables experimental faster variants. The Pico owns SMF parsing, tempo, scheduling and MIDI output. Do not connect DB9 RS-232 directly to GPIO or a MIDI DIN socket. Verify the existing cable's TX/RX/GND and crossover against the AlphaStation DTE pinout.
 
+### Proposed long-term native PCI USB MIDI architecture
+
+```mermaid
+flowchart TD
+    K["USB MIDI controller keyboard<br/>USB MIDI Class 1.0"]
+    P["PCI USB host controller<br/>Compatible chipset to be investigated"]
+    subgraph V["OpenVMS Alpha V7.3 — DEC AlphaStation 255"]
+        U["USB host driver and stack"]
+        M["Native MIDI device interface<br/>USB MIDI packets · Event queues · Timestamps"]
+        W["DECwindows MIDI Workstation"]
+        U <--> M
+        M <--> W
+    end
+    K <--> P
+    P <--> U
+    classDef hardware fill:#e8eef5,stroke:#54718e,color:#18334d
+    classDef software fill:#e1f0e8,stroke:#39745a,color:#163e2d
+    class K,P hardware
+    class U,M,W software
+```
+
+*Proposed long-term architecture. PCI controller compatibility and USB stack availability under OpenVMS V7.3 remain unverified.*
+
+This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport remains the initial implementation and fallback.
+
 ## Prepare the port
 
 COM1 (the first physical DB9 port) is the project default, normally `TTB0:` under OpenVMS Alpha V7.3 when the SRM console is set to graphics. If SRM uses a serial console, COM1 is `OPA0:` and must not be used for MIDI. From a separate console session, inspect `SHOW TERMINAL TTB0:` and `SHOW DEVICE/FULL TTB0:`. Confirm the physical mapping and that the port is unused before allocation. COM2 (`TTA0:`) is an optional alternative only. Verify actual mapping on the installed system: earlier AlphaStation manuals use different device naming. The client does not accept OPA devices.
