@@ -8,13 +8,18 @@
 #include <string.h>
 #define MIDI_CAP (256UL*1024UL)
 #define MIDI_BLOCK 128
+#define MIDI_FAST_BLOCK 1024
+#define MIDI_FAST_START 0xa6
 static unsigned short midi_crc16(const unsigned char *p, unsigned int n)
 {
-    unsigned int c=0xffff, i;
+    static const unsigned short table[16]={0x0000,0x1021,0x2042,0x3063,
+        0x4084,0x50a5,0x60c6,0x70e7,0x8108,0x9129,0xa14a,0xb16b,
+        0xc18c,0xd1ad,0xe1ce,0xf1ef};
+    unsigned int c=0xffff;
     while(n--) {
         c ^= (unsigned int)*p++ << 8;
-        for(i=0;i<8;++i)
-            c=((c<<1)^((c&0x8000)?0x1021:0))&0xffff;
+        c=((c<<4)^table[(c>>12)&15])&0xffff;
+        c=((c<<4)^table[(c>>12)&15])&0xffff;
     }
     return (unsigned short)c;
 }
@@ -51,5 +56,30 @@ static int midi_valid_header(const unsigned char *p,unsigned long n)
     division=((unsigned int)p[12]<<8)|p[13];
     return h>=6 && h<=n-8 && fmt<=1 && tracks>=1 && tracks<=64 &&
            (fmt!=0 || tracks==1) && division && !(division&0x8000);
+}
+/* Match the pinned firmware's SMF chunk boundary checks. The Pico
+ * still validates every event. Preserve legal trailing zero padding. */
+static unsigned long midi_be32(const unsigned char *p)
+{
+    return ((unsigned long)p[0]<<24)|((unsigned long)p[1]<<16)|
+           ((unsigned long)p[2]<<8)|p[3];
+}
+static int midi_valid_chunks(const unsigned char *p,unsigned long n,
+                             unsigned long *logical_size)
+{
+    unsigned long pos,len;
+    unsigned int i,tracks;
+    if(!midi_valid_header(p,n))return 0;
+    tracks=((unsigned int)p[10]<<8)|p[11];
+    pos=8+midi_be32(p+4);
+    for(i=0;i<tracks;++i){
+        if(n-pos<8 || memcmp(p+pos,"MTrk",4))return 0;
+        len=midi_be32(p+pos+4);pos+=8;
+        if(!len||len>n-pos)return 0;
+        pos+=len;
+    }
+    if(logical_size)*logical_size=pos;
+    while(pos<n)if(p[pos++]!=0)return 0;
+    return 1;
 }
 #endif
