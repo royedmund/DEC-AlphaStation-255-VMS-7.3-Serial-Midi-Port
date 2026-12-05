@@ -1,4 +1,4 @@
-name: OpenVMS MIDI protocol and experimental Pico builds
+name: AlphaStation MIDI v0.3 firmware and host tests
 on:
   push:
     paths:
@@ -6,6 +6,7 @@ on:
       - 'MIDIPROT.H'
       - 'TESTPROTO.C'
       - 'MIDIPLAY.C'
+      - 'MIDIVIS.C'
       - 'FIRMWARE/**'
   workflow_dispatch:
 jobs:
@@ -13,9 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: C89 host protocol tests
+        run: |
           cc -x c -std=c89 -pedantic -Wall -Wextra TESTPROTO.C -o testproto
           ./testproto
+      - name: Firmware regression tests
+        run: |
+          cd FIRMWARE/SRC
+          for f in test_*.cpp; do
+            c++ -std=c++17 -O2 -Wall "$f" -o /tmp/pico-test
+            /tmp/pico-test
+          done
+          cc -std=c11 test_midi_desc.c midi_desc.c -o /tmp/pico-desc
+          /tmp/pico-desc
   firmware:
     runs-on: ubuntu-latest
     strategy:
@@ -24,35 +35,24 @@ jobs:
         baud: [19200, 38400, 57600, 115200]
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch pinned universal source
-        run: |
-          git clone https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi.git upstream
-          git -C upstream checkout --detach 6779b30ee947b61c3238c7cd1d9640c177464752
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('upstream/Pico2/OTG/firmware/CMakeLists.txt')
-          s = p.read_text()
-          assert s.count('^(9600|19200)$') == 1
-          p.write_text(s.replace('^(9600|19200)$', '^(9600|19200|38400|57600|115200)$'))
-          PY
       - name: Install toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build
           git clone --depth 1 --branch 2.3.0 --recurse-submodules --shallow-submodules https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
-      - name: Build
+      - name: Build dedicated AlphaStation firmware
         run: |
-          cmake -S upstream/Pico2/OTG/firmware -B build -G Ninja -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release -DSERIAL_BAUD=${{ matrix.baud }} "-DPICO_SDK_PATH=$RUNNER_TEMP/pico-sdk"
+          cmake -S FIRMWARE/SRC -B build -G Ninja -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release -DSERIAL_BAUD=${{ matrix.baud }} "-DPICO_SDK_PATH=$RUNNER_TEMP/pico-sdk"
           cmake --build build --target PICOOTGV --parallel 2
           cd build
-          cp PICOOTGV.uf2 PICOOTGV-${{ matrix.baud }}.uf2
-          sha256sum PICOOTGV-${{ matrix.baud }}.uf2 > SHA256SUMS
-          git -C ../upstream rev-parse HEAD > SOURCE-COMMIT
+          cp PICOOTGV.uf2 PICO-VMS-${{ matrix.baud }}.uf2
+          sha256sum PICO-VMS-${{ matrix.baud }}.uf2 > SHA256SUMS
+          git rev-parse HEAD > SOURCE-COMMIT
       - uses: actions/upload-artifact@v4
         with:
-          name: experimental-PICOOTGV-${{ matrix.baud }}
+          name: PICO-VMS-${{ matrix.baud }}
           path: |
-            build/PICOOTGV-${{ matrix.baud }}.uf2
+            build/PICO-VMS-${{ matrix.baud }}.uf2
             build/SHA256SUMS
             build/SOURCE-COMMIT
           if-no-files-found: error
