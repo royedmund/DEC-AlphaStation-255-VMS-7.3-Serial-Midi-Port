@@ -1,6 +1,6 @@
 # Boot Sequence: A Digital Odyssey
 
-**Primary demonstration:** [CSIRAC Heritage Edition](CSIRAC/README.md) — [ACMSDEMO.MID](CSIRAC/ACMSDEMO.MID), inspired by Australia's first digital computer music. Ten-second monophonic Colonel Bogey introduction, followed by progressively warped electronic-pop variations of the same motif and a final square-wave reprise.
+**Primary demonstration:** [CSIRAC Heritage Edition](CSIRAC/README.md) — [ACMSDEMO.MID](CSIRAC/ACMSDEMO.MID), inspired by Australia's first digital computer music. Ten-second monophonic Colonel Bogey introduction, followed by progressively faster electronic-pop and orchestral variations of the same motif, a 188 BPM climax, and an abrupt return to the exact monophonic opening.
 
 **Previous arrangement:** [Machine Room Edition](MACHINE/README.md). Original score below retained unchanged.
 

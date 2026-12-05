@@ -1,11 +1,11 @@
-// CSIRAC Heritage Edition - Colonel Bogey: Electronic Warp
+// CSIRAC Heritage Edition - Colonel Bogey: Electronic Warp - Orchestral Crescendo
 // Node.js: node CSIRAC.js ACMSDEMO.MID
 function csiracEdition(){
- const Q=96, tracks=Array.from({length:10},()=>[]);let order=0;
+ const Q=96, tracks=Array.from({length:14},()=>[]);let order=0;
  const be=(n,k)=>Array.from({length:k},(_,i)=>(n>>>(8*(k-i-1)))&255);
  const ascii=s=>Array.from(s,c=>c.charCodeAt(0)&127);
  const vlq=n=>{if(!Number.isInteger(n)||n<0||n>0xfffffff)throw Error('VLQ');let a=[n&127];while((n>>>=7)>0)a.unshift((n&127)|128);return a};
- const ch=tr=>tr===9?9:tr-1;
+ const ch=tr=>tr===9?9:tr===10?8:tr-1;
  const put=(tr,b,bytes,p=1)=>{let t=Math.round(b*Q);if(t<0)throw Error('negative tick');tracks[tr].push({t,bytes,p,order:order++})};
  const meta=(tr,b,k,s)=>put(tr,b,[255,k,...vlq(s.length),...ascii(s)],0);
  const tempo=(b,bpm)=>put(0,b,[255,81,3,...be(Math.round(60000000/bpm),3)],0);
@@ -14,9 +14,9 @@ function csiracEdition(){
  const bend=(tr,b,v)=>put(tr,b,[224+ch(tr),v&127,v>>7]);
  const note=(tr,b,n,d,v)=>{if(n<0||n>127||d<=0||v<1||v>127)throw Error('note range');put(tr,b,[144+ch(tr),n,v],3);put(tr,b+d,[128+ch(tr),n,0],0)};
  const init=(tr,b,p,vol,pan)=>{pg(tr,b,p);cc(tr,b,7,vol);cc(tr,b,10,pan);cc(tr,b,11,127);cc(tr,b,91,0);cc(tr,b,93,0);cc(tr,b,1,0);bend(tr,b,8192)};
- meta(0,0,3,'CSIRAC 1951 - Colonel Bogey: Electronic Warp');
+ meta(0,0,3,'CSIRAC 1951 - Colonel Bogey: Electronic Warp - Orchestral Crescendo');
  meta(0,0,6,'1951 - CSIRAC / Colonel Bogey');tempo(0,120);
- const names=['Square melody','Warp lead','Synth bass','Digital arpeggio','Synth harmony','Tape motor','Glitch bleeps','Sci-fi sweep','Drum machine'];
+ const names=['Square melody','Warp lead','Synth bass','Digital arpeggio','Synth harmony','Tape motor','Glitch bleeps','Sci-fi sweep','Drum machine','Orchestral strings','French horns / brass','Timpani','Orchestral woodwinds'];
  names.forEach((n,i)=>meta(i+1,0,3,n));
  init(1,0,80,95,64);
  // Exact ten-second opening from the previous CSIRAC Heritage Edition.
@@ -31,11 +31,11 @@ function csiracEdition(){
  ['Electro march',128,81,80,0,1],
  ['Tape speed wobble',136,80,84,0,2],
  ['Digital pop chorus',144,81,80,0,3],
- ['Clock fault / half-time illusion',112,80,87,0,4],
- ['Overclocked stutter',156,81,80,0,5],
- ['Warp drive',164,80,81,2,6],
- ['Neon reprise',144,81,80,0,7],
- ['Final transmission',132,80,81,0,8]
+ ['Clock fault / orchestral pulse',152,80,87,0,4],
+ ['Overclocked stutter',160,81,80,0,5],
+ ['Warp drive',172,80,81,2,6],
+ ['Neon symphony',180,81,80,2,7],
+ ['Final transmission / orchestral climax',188,81,80,2,8]
  ];
  const chords=[[42,54,57,61],[42,54,57,61],[42,54,57,61],[50,54,57,62],[45,57,61,64],[52,56,59,64],[50,54,57,62],[42,54,57,61]];
  init(2,20,81,70,76);init(3,20,38,90,64);init(4,20,10,56,32);
@@ -44,6 +44,14 @@ function csiracEdition(){
  for(let s=0;s<sections.length;s++){
   const [name,bpm,patch,echo,key,mode]=sections[s],start=20+s*32;
   tempo(start,bpm);meta(0,start,6,name);pg(1,start,patch);pg(2,start,echo);
+  // Additional GM1 channels appear in stages; no GS expansion patches.
+  if(s===3)init(10,start,48,69,42); // strings
+  if(s===4)init(11,start,60,76,76); // French horn
+  if(s===5)init(12,start,47,78,64); // timpani
+  if(s===6)init(13,start,73,62,24); // flute
+  if(s===7){pg(11,start,61);cc(11,start,7,86);cc(10,start,7,82)}
+  if(s===8){cc(10,start,7,91);cc(11,start,7,93);cc(12,start,7,91);cc(13,start,7,72)}
+  if(s>=7)cc(9,start,7,105);
   cc(1,start,7,100);cc(1,start,1,0);cc(2,start,1,0);bend(1,start,8192);bend(2,start,8192);
   cc(3,start,7,mode===4?75:90);cc(4,start,7,mode===4?35:56);cc(5,start,7,mode===4?65:52);
   // Every 32-beat section restates the A motif followed by its B answer.
@@ -51,14 +59,14 @@ function csiracEdition(){
   for(const [half,phrase] of [[0,A],[16,B]]){
    for(let i=0;i<phrase.length;i++){
     const [b,n,d]=phrase[i],t=start+half+b,p=n+key,vel=mode===4?83:96+(i%3)*5;
-    const gate=d*(mode===4?.91:.79);
-    if((mode===5||mode===6)&&i%3===1){
+    const gate=d*(mode===4?.91:mode===8?.71:.79);
+    if((mode===5||mode===6||mode===8)&&i%3===1){
      const count=Math.max(2,Math.min(6,Math.floor(d*4))),step=gate/count;
      for(let j=0;j<count;j++){note(1,t+j*step,p,step*.66,vel-j*4);if(j%2===1)note(2,t+j*step,p+12,step*.55,65)}
     }else{
      note(1,t,p,gate,vel);
      if(mode>=1&&mode!==4)note(2,t+.125,p+(mode===3||mode===7?12:0),Math.max(.09,Math.min(gate*.56,.65)),mode===6?72:60);
-     if(mode===2||mode===5||mode===6){
+     if(mode===2||mode===5||mode===6||mode===8){
       bend(1,t, i%2?5500:10500);bend(1,t+gate*.32, i%2?12700:3300);
       bend(1,t+gate*.65, i%2?9300:11500);bend(1,t+gate+.02,8192);
      }else if(mode===3||mode===7){bend(1,t,6500);bend(1,t+Math.min(.12,gate*.4),8192)}
@@ -86,6 +94,37 @@ function csiracEdition(){
    }
    for(const n of triad)note(5,t+.07,n,mode===4?3.55:1.5,55);
    if(mode===3||mode===7)for(const n of triad)note(5,t+2.07,n,1.25,61);
+   // Orchestral crescendo: motif-derived strings, horn answers and
+   // timpani. Keep the texture selective for the SC-55's partial budget.
+   if(s>=3){
+    const cell=[69,66,68,69,78,74,73,66].map(n=>n+key);
+    if(s<7){
+     note(10,t+.08,triad[0]+12,1.64,63+s*3);
+     note(10,t+2.08,triad[1]+12,1.58,65+s*3);
+    }else{
+     for(let j=0;j<8;j++)note(10,t+j*.5+.035,triad[(j+bar)%3]+12,.31,76+s*2+(j%2)*7);
+    }
+    if(s>=4){
+     if(s<7){note(11,t+.13,cell[bar]-12,.76,74);note(11,t+2.13,cell[(bar+1)%8]-12,.68,77)}
+     else{note(11,t+.08,cell[bar]-12,.82,96);note(11,t+1.08,cell[(bar+1)%8]-12,.65,88);note(11,t+2.08,cell[bar]-12,1.26,96)}
+    }
+    if(s>=5){note(12,t+.05,root,.5,86);if(s>=7)note(12,t+2.05,root,.42,94)}
+    if(s>=6){
+     // Short antiphonal statements of the signature falling third.
+     note(13,t+1.51,69+key+12,.19,73);note(13,t+1.76,66+key+12,.19,70);
+     if(s>=7){note(13,t+3.01,68+key+12,.19,78);note(13,t+3.26,69+key+12,.19,83)}
+    }
+    if(s>=7){
+     for(let j=0;j<8;j++)note(9,t+j*.5+.25,42,.06,62+(j%2)*8);
+     if(bar%4===0)note(9,t+.09,49,.22,100);
+     if(bar%4===3)for(let j=0;j<3;j++)note(9,t+3.25+j*.25,38,.09,84+j*8);
+    }
+    if(s===8){
+     // Racing sixteenth-note bass embellishments and drum fill.
+     for(let j=0;j<8;j++)if(j%2===1)note(4,t+j*.5+.43,triad[(j+1)%3]+12,.045,71);
+     if(bar===7){for(let j=0;j<4;j++)note(12,t+3+j*.25,root,.13,85+j*8)}
+    }
+   }
    // Digital tape motor, pitch ramp and expression envelope; sparse enough
    // to avoid overwhelming the lead or serial/DIN output.
    if(bar%2===1){
@@ -97,14 +136,18 @@ function csiracEdition(){
   }
  }
  // Return to the dry original motif: the computer winds back to 1951.
- const endStart=20+sections.length*32;tempo(endStart,120);meta(0,endStart,6,'1951 - final square-wave reprise');
- pg(1,endStart,80);cc(1,endStart,1,0);bend(1,endStart,8192);cc(1,endStart,7,95);
- for(const [b,n,d] of A)note(1,endStart+b,n,Math.round(d*Q*.81)/Q,79);
- note(1,endStart+16,66,1.8,76);
- const end=endStart+19;
- for(let tr=1;tr<10;tr++){bend(tr,end-.5,8192);cc(tr,end-.5,1,0);cc(tr,end-.5,123,0)}
- for(let tr=0;tr<10;tr++)put(tr,end,[255,47,0],9);
- const out=[...ascii('MThd'),...be(6,4),...be(1,2),...be(10,2),...be(Q,2)];
+ const cutoff=20+sections.length*32;
+ // Hard stop including residual release tails. One beat of silence before
+ // the exact original ten-second opening is replayed, entirely alone.
+ for(let tr=1;tr<14;tr++){cc(tr,cutoff,120,0);cc(tr,cutoff,123,0);bend(tr,cutoff,8192);cc(tr,cutoff,1,0);cc(tr,cutoff,91,0);cc(tr,cutoff,93,0)}
+ tempo(cutoff,120);meta(0,cutoff,6,'Power down - silence');
+ const endStart=cutoff+1;
+ meta(0,endStart,6,'1951 - final square-wave reprise');
+ init(1,endStart,80,95,64);
+ for(const [b,n,d] of motif)note(1,endStart+b,n,Math.round(d*Q*.81)/Q,79);
+ const end=endStart+20;
+ for(let tr=0;tr<14;tr++)put(tr,end,[255,47,0],9);
+ const out=[...ascii('MThd'),...be(6,4),...be(1,2),...be(14,2),...be(Q,2)];
  for(const tr of tracks){tr.sort((a,b)=>a.t-b.t||a.p-b.p||a.order-b.order);let last=0,body=[];
   for(const e of tr){body.push(...vlq(e.t-last),...e.bytes);last=e.t}
   out.push(...ascii('MTrk'),...be(body.length,4),...body);

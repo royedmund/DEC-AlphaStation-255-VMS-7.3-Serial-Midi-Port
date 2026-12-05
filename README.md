@@ -11,7 +11,7 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 
 ## Main demo tune — Boot Sequence: A Digital Odyssey
 
-**Primary demonstration:** [CSIRAC Heritage Edition](DEMO/CSIRAC/ACMSDEMO.MID) — opens with ten seconds of monophonic Colonel Bogey in tribute to Australia's pioneering digital computer music (1950–1951), develops the Colonel Bogey motif throughout into warped electronic pop, and returns to a dry square-wave reprise. [History, references and generator](DEMO/CSIRAC/README.md).
+**Primary demonstration:** [CSIRAC Heritage Edition](DEMO/CSIRAC/ACMSDEMO.MID) — opens with ten seconds of monophonic Colonel Bogey in tribute to Australia's pioneering digital computer music (1950–1951), develops the Colonel Bogey motif throughout into increasingly frantic orchestral synth-pop at up to 188 BPM, then returns to the exact dry square-wave opening. [History, references and generator](DEMO/CSIRAC/README.md).
 
 **Previous arrangement:** [Machine Room Edition](DEMO/MACHINE/ACMSDEMO.MID) — enhanced motor whirs, terminal chirps and relay clicks, original bass and melody preserved. [Details and generator](DEMO/MACHINE/README.md).
 
