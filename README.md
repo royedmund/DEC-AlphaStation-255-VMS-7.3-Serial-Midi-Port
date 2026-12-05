@@ -7,7 +7,7 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 ```
 AlphaStation 255 / MIDIPLAY.EXE
   | SYS$ASSIGN + SYS$QIOW / TTDRIVER
-  | TTA0: DB9 RS-232, 19200 8N1, no flow control
+  | COM1 / TTB0: DB9 RS-232, 19200 8N1, no flow control
 MAX3232 (3.3 V) <-> Pico 2 UART1 GP4/GP5
   | USB host / LEKATO USB MIDI
   | DIN MIDI OUT
@@ -18,24 +18,26 @@ No changes to the Pico firmware or TRS-80 projects. The Pico owns SMF parsing, t
 
 ## Prepare the port
 
-From a separate console session, inspect `SHOW TERMINAL TTA0:` and `SHOW DEVICE/FULL TTA0:`. Confirm that TTA0 is the unused physical port, not your console; COM1 may be OPA0 when the system is booted with a serial console. Do not use OPA0. TTB0 may be used only if independently verified as a free physical serial port.
+COM1 (the first physical DB9 port) is the project default, normally `TTB0:` under OpenVMS Alpha V7.3 when the SRM console is set to graphics. If SRM uses a serial console, COM1 is `OPA0:` and must not be used for MIDI. From a separate console session, inspect `SHOW TERMINAL TTB0:` and `SHOW DEVICE/FULL TTB0:`. Confirm the physical mapping and that the port is unused before allocation. COM2 (`TTA0:`) is an optional alternative only.
 
 Record the original port configuration. With suitable privileges, allocate and configure the unused port (some qualifiers require LOG_IO or PHY_IO):
 ```
-$ ALLOCATE TTA0:
-$ SET TERMINAL TTA0: /SPEED=19200 /EIGHT_BIT /NOPARITY -
+$ ALLOCATE TTB0:
+$ SET TERMINAL TTB0: /SPEED=19200 /EIGHT_BIT /NOPARITY -
   /NOECHO /PASTHRU /NOHOSTSYNC /NOTTSYNC /NOREADSYNC -
   /NOMODEM /NOCOMMSYNC /NOAUTOBAUD /TYPE_AHEAD /NOBROADCAST
-$ SHOW TERMINAL TTA0:
+$ SHOW TERMINAL TTB0:
 ```
-Verify 8 data bits, no parity, one stop bit, no flow control. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTA0: after use.
+Verify 8 data bits, no parity, one stop bit, no flow control. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
 
 ## Build and run
 
 ```
 $ @BUILD
 $ MIDIPLAY :== $SYS$DISK:[]MIDIPLAY.EXE
-$ MIDIPLAY "CANYON.MID" TTA0:
+$ MIDIPLAY "CANYON.MID" TTB0:
+$! TTB0: is the default, so the device argument may be omitted.
+$ MIDIPLAY "CANYON.MID"
 ```
 
 Transfer MIDI files in binary mode, preserving exact byte length and use a suitable RMS binary/stream or fixed record format. Inspect DIRECTORY/FULL and compare the length/checksum to the original if upload fails. Format 0/1 PPQN, up to 256 KiB, subject to firmware limits. Wait for the Pico ready LED. Start with a short known-good file. Ctrl-C cancellation is best effort and must be checked on real VMS; after an ambiguous failure do not send more bytes, wait at least four seconds for the firmware watchdog and ready LED (or reset Pico if necessary).
@@ -52,6 +54,12 @@ Transfer MIDI files in binary mode, preserving exact byte length and use a suita
 - CRC16/CCITT-FALSE: polynomial 1021, initial FFFF, no reflection or final XOR. Check vector 123456789 -> 29B1.
 
 ## References
+
+Development baseline: OpenVMS Alpha V7.3 and DEC C; newer VSI documentation is supplementary, not evidence that a feature exists on V7.3.
+
+- [VSI C User's Guide for OpenVMS](https://docs.vmssoftware.com/vsi-c-user-s-guide-for-openvms-systems/) — compiler, RMS, descriptors and system service calling conventions.
+- [Original OpenVMS V7.3 documentation archive](http://odl.sysworks.biz/disk$vaxdocdec022/opsys/vmsos73/index.html) — historical baseline; archive was not accessible during this update.
+- [OpenVMS FAQ — serial device mapping](https://www.vajhoej.dk/arne/vms/vmsfaq/vmsfaq_021.html)
 
 - [Original MIDIPLAY](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY)
 - [Universal firmware upload state machine](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/blob/main/Pico2/OTG/firmware/upload.hpp)
