@@ -1,6 +1,8 @@
 # Boot Sequence: A Digital Odyssey
 
-**Latest arrangement:** [Machine Room Edition](MACHINE/README.md). Original score below retained unchanged.
+**Primary demonstration:** [CSIRAC Heritage Edition](CSIRAC/README.md) — [ACMSDEMO.MID](CSIRAC/ACMSDEMO.MID), inspired by Australia's first digital computer music. Ten-second monophonic Colonel Bogey introduction, eight-second electronic transition, then the Machine Room Edition.
+
+**Previous arrangement:** [Machine Room Edition](MACHINE/README.md). Original score below retained unchanged.
 
 Original main demo composition for the AlphaStation MIDI workstation, a tribute to the [Australian Computer Museum Society](https://acms.org.au/) (ACMS), Digital Equipment Corporation, PDP-1, PDP-8, PDP-11, VAX/VMS and Alpha. An independent tribute, not an official ACMS commission or anthem.
 

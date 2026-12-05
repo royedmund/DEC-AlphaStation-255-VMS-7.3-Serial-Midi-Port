@@ -11,7 +11,9 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 
 ## Main demo tune — Boot Sequence: A Digital Odyssey
 
-**Latest arrangement:** [Machine Room Edition](DEMO/MACHINE/ACMSDEMO.MID) — enhanced motor whirs, terminal chirps and relay clicks, original bass and melody preserved. [Details and generator](DEMO/MACHINE/README.md).
+**Primary demonstration:** [CSIRAC Heritage Edition](DEMO/CSIRAC/ACMSDEMO.MID) — opens with ten seconds of monophonic Colonel Bogey in tribute to Australia's pioneering digital computer music (1950–1951), expands into an electronic march, then continues into the Machine Room Edition. [History, references and generator](DEMO/CSIRAC/README.md).
+
+**Previous arrangement:** [Machine Room Edition](DEMO/MACHINE/ACMSDEMO.MID) — enhanced motor whirs, terminal chirps and relay clicks, original bass and melody preserved. [Details and generator](DEMO/MACHINE/README.md).
 
 [ACMSDEMO.MID](DEMO/ACMSDEMO.MID) — original upbeat General MIDI tribute to the Australian Computer Museum Society and DEC computing heritage. The primary demonstration file for MIDIPLAY and MIDIVIS; see [DEMO/README.md](DEMO/README.md) for the score structure, reproducible generator and playback instructions.
 
