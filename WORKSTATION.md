@@ -13,6 +13,8 @@ Decision recorded 6 December 2026: the AlphaStation 255 is the primary retro MID
 
 ## Roadmap
 
+Phases 0–6 are V7.3 development. Phase 7 is a separate, optional future V8.3 research project; it is not a release gate for the serial MIDI workstation.
+
 | Phase | Work | Status / exit gate |
 |---|---|---|
 | 0 | Retrieve and commission AlphaStation | Hardware health, backups, V7.3 and DEC C confirmed |
@@ -32,30 +34,50 @@ Investigate the AlphaStation's PCI slot voltage/keying, supported host-controlle
 
 If feasible, investigate USB MIDI 1.0 class enumeration, endpoint descriptors, bulk transfers, USB MIDI event packets, disconnect/cancellation, timestamping, queueing, and an OpenVMS user-mode interface. Prefer an existing compatible stack and user-mode approach before kernel driver development. A native VMS device/class driver is a much later research project, not a prerequisite for the workstation. The existing Pico/RS-232 path remains the dependable fallback. USB MIDI keyboards may also be connected through the Pico only where firmware and USB topology support it; do not assume hub or multi-device support.
 
-### Proposed long-term native PCI USB MIDI architecture
+### Development architecture — V7.3 now, V8.3 optional future
 
 ```mermaid
 flowchart TD
-    K["USB MIDI controller keyboard<br/>USB MIDI Class 1.0"]
-    P["PCI USB host controller<br/>Compatible chipset to be investigated"]
-    subgraph V["OpenVMS Alpha V8.3 — DEC AlphaStation 255 (future upgrade)"]
-        U["USB host driver and stack<br/>Generic USB driver / QIO to investigate"]
-        M["Native MIDI device interface<br/>USB MIDI packets · Event queues · Timestamps"]
-        W["DECwindows MIDI Workstation"]
-        U <--> M
-        M <--> W
+    A["DEC AlphaStation 255"]
+    subgraph NOW["CURRENT DEVELOPMENT — OpenVMS Alpha V7.3"]
+        B["Commission hardware and compile native DEC C"]
+        C["MIDIPLAY / MIDIVIS<br/>RMS, QIO, AST, DECwindows Xlib"]
+        D["Future workstation on V7.3<br/>Recording, sequencing, editing, mixer and visualisation"]
+        E["Proposed common MIDI transport interface"]
+        B --> C --> D --> E
     end
-    K <--> P
-    P <--> U
-    classDef hardware fill:#e8eef5,stroke:#54718e,color:#18334d
-    classDef software fill:#e1f0e8,stroke:#39745a,color:#163e2d
-    class K,P hardware
-    class U,M,W software
+    A --> B
+    subgraph SERIAL["PRIMARY TRANSPORT — RS-232 / Pico 2"]
+        F["COM1 / verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
+        G["MAX3232 / universal Pico 2 firmware"]
+        H["USB-MIDI adapter / DIN MIDI"]
+        F <--> G <--> H
+    end
+    E <--> F
+    H <--> S["Roland SC-55 / GM1<br/>GAIA SH-01 controller for future input"]
+    T["TRS-80 Model III / LDOS<br/>MIDIPLAY and Star Siege gaming"] <-->|"19200 baud; matching firmware build"| G
+    subgraph LATER["OPTIONAL LONG-TERM RESEARCH — OpenVMS Alpha V8.3"]
+        I["Back up V7.3 and verify upgrade prerequisites"]
+        J["Upgrade via V7.3-2 to V8.3"]
+        K["Investigate compatible PCI USB controller and host stack"]
+        L["Generic USB driver / SYS$UGDRIVER<br/>Investigate user-mode QIO"]
+        M["Proposed native USB MIDI backend<br/>Class 1.0 packets, queues and timestamps"]
+        I --> J --> K --> L --> M
+    end
+    D -. "Only after V7.3 workstation is stable; optional" .-> I
+    E <-. "Optional future backend after validation" .-> M
+    M <-.-> N["USB MIDI controller keyboard"]
+    classDef current fill:#e4edf7,stroke:#54718e,color:#18334d
+    classDef serial fill:#e1f0e8,stroke:#39745a,color:#163e2d
+    classDef future fill:#f7eddc,stroke:#a47b3f,color:#62461c,stroke-dasharray: 5 3
+    class A,B,C,D,E current
+    class F,G,H,S,T serial
+    class I,J,K,L,M,N future
 ```
 
-*Proposed long-term architecture. PCI controller compatibility and USB stack operation on the AlphaStation 255 under OpenVMS V8.3 remain unverified.*
+**Current development:** OpenVMS Alpha V7.3 and native DEC C. Begin with the existing RS-232/Pico 2 interface and validate MIDIPLAY and MIDIVIS on the actual AlphaStation. Develop the integrated workstation on V7.3 without waiting for a USB upgrade. Recording, editing and the common transport abstraction are planned, not yet implemented on VMS.
 
-This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport on V7.3 remains the initial implementation and fallback.
+**Optional long-term goal:** after the V7.3 workstation is stable, investigate an upgrade to V8.3 and native PCI USB MIDI. Dashed links denote optional, unvalidated future work; the RS-232/Pico 2 path remains available. PCI controller compatibility and USB stack operation on the AlphaStation 255 under V8.3 remain unverified. The TRS-80 continues to use the same firmware architecture at its own matching baud rate; the diagram does not imply simultaneous access to one Pico.
 
 The long-term USB research target is OpenVMS Alpha V8.3, not the current V7.3 installation. HP's V8.3 new-features documentation describes a generic USB driver with a $QIO API; however, the V8.3 Alpha software product description (SPD 82.35.14) limits officially supported USB hardware to the AlphaServer ES47, ES80 and GS1280, at low/full speed. The AlphaStation 255 is listed as an OS-supported model but not as a supported USB platform. PCI card and stack operation on this workstation therefore remain experimental.
 
