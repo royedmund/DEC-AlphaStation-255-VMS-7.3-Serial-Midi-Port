@@ -1,5 +1,7 @@
 # Boot Sequence: A Digital Odyssey
 
+**Latest arrangement:** [Machine Room Edition](MACHINE/README.md). Original score below retained unchanged.
+
 Original main demo composition for the AlphaStation MIDI workstation, a tribute to the [Australian Computer Museum Society](https://acms.org.au/) (ACMS), Digital Equipment Corporation, PDP-1, PDP-8, PDP-11, VAX/VMS and Alpha. An independent tribute, not an official ACMS commission or anthem.
 
 **ACMSDEMO.MID** — Standard MIDI File format 1, 10 tracks, 96 PPQN, 96 bars, 2:50.075, 38,616 bytes. General MIDI Level 1; Roland SC-55 target. 4,554 note-ons, peak 11 simultaneous MIDI note events (not a measured partial count). No GS-specific bank changes or SysEx. GM patches and pitch bend emulate paper tape, tape drives, computer pulses, terminal bleeps and futuristic sweeps; not authentic machine recordings. 8.3 filename, below 256 KiB Pico limit.
