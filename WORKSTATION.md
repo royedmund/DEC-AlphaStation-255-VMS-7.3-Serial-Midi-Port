@@ -22,13 +22,13 @@ Decision recorded 6 December 2026: the AlphaStation 255 is the primary retro MID
 | 4 | MIDI input and recording | Use existing Pico bidirectional capabilities after negotiation; GAIA input, timestamps, note-off safety, SMF save/reload |
 | 5 | Integrated MIDI workstation | Transport controls, song library, multitrack event model, tempo map, piano roll, channel mixer, GM1 program/bank selection, quantise, undo and SMF import/export |
 | 6 | Additional graphics | Particle system, vector waves, projected wireframes and note-event display; measure CPU/render performance |
-| 7 | Native PCI USB research | Deferred feasibility investigation only; see below |
+| 7 | Native PCI USB research | Deferred V8.3 upgrade and PCI USB feasibility investigation; see below |
 
 The integrated workstation is a future application, not a claim that recording or editing already exists on OpenVMS. First bring up the actual machine and preserve reliable playback.
 
 ## Future PCI USB and native MIDI driver (deferred)
 
-Investigate the AlphaStation's PCI slot voltage/keying, supported host-controller chipset and firmware/OS requirements before purchasing a card. A PCI USB controller alone is insufficient: V7.3 Alpha must have a compatible USB host-controller driver and USB stack (or these would need to be implemented). Do not assume later VSI or OpenVMS 7.3-1/7.3-2 USB support exists in V7.3, or that a later driver supports this workstation.
+Investigate the AlphaStation's PCI slot voltage/keying, supported host-controller chipset and firmware/OS requirements before purchasing a card. A PCI USB controller alone is insufficient: the future V8.3 Alpha installation must have a compatible USB host-controller driver and stack (or these would need to be implemented). Do not assume USB support on other Alpha models establishes compatibility with this workstation.
 
 If feasible, investigate USB MIDI 1.0 class enumeration, endpoint descriptors, bulk transfers, USB MIDI event packets, disconnect/cancellation, timestamping, queueing, and an OpenVMS user-mode interface. Prefer an existing compatible stack and user-mode approach before kernel driver development. A native VMS device/class driver is a much later research project, not a prerequisite for the workstation. The existing Pico/RS-232 path remains the dependable fallback. USB MIDI keyboards may also be connected through the Pico only where firmware and USB topology support it; do not assume hub or multi-device support.
 
@@ -38,8 +38,8 @@ If feasible, investigate USB MIDI 1.0 class enumeration, endpoint descriptors, b
 flowchart TD
     K["USB MIDI controller keyboard<br/>USB MIDI Class 1.0"]
     P["PCI USB host controller<br/>Compatible chipset to be investigated"]
-    subgraph V["OpenVMS Alpha V7.3 — DEC AlphaStation 255"]
-        U["USB host driver and stack"]
+    subgraph V["OpenVMS Alpha V8.3 — DEC AlphaStation 255 (future upgrade)"]
+        U["USB host driver and stack<br/>Generic USB driver / QIO to investigate"]
         M["Native MIDI device interface<br/>USB MIDI packets · Event queues · Timestamps"]
         W["DECwindows MIDI Workstation"]
         U <--> M
@@ -53,9 +53,16 @@ flowchart TD
     class U,M,W software
 ```
 
-*Proposed long-term architecture. PCI controller compatibility and USB stack availability under OpenVMS V7.3 remain unverified.*
+*Proposed long-term architecture. PCI controller compatibility and USB stack operation on the AlphaStation 255 under OpenVMS V8.3 remain unverified.*
 
-This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport remains the initial implementation and fallback.
+This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport on V7.3 remains the initial implementation and fallback.
+
+The long-term USB research target is OpenVMS Alpha V8.3, not the current V7.3 installation. HP's V8.3 new-features documentation describes a generic USB driver with a $QIO API; however, the V8.3 Alpha software product description (SPD 82.35.14) limits officially supported USB hardware to the AlphaServer ES47, ES80 and GS1280, at low/full speed. The AlphaStation 255 is listed as an OS-supported model but not as a supported USB platform. PCI card and stack operation on this workstation therefore remain experimental.
+
+For an in-place upgrade, the V8.3 release notes specify V7.3 -> V7.3-2 -> V8.3. Before attempting this much later, verify media, licensing, firmware, patches and DECwindows compatibility; preserve a bootable V7.3 backup and test the existing serial MIDI applications after each stage. Investigate the generic USB driver (SYS$UGDRIVER) and user-mode $QIO before considering a custom kernel-mode MIDI driver.
+
+References: [V8.3 new features](https://wiki.vmssoftware.com/OpenVMS_Version_8.3), [HP SPD 82.35.14](https://manualzilla.com/doc/7031212/hp-openvms-8.3-1h1-user-s-manual), [V8.3 release notes](https://www.digiater.nl/openvms/doc/alpha-v8.3/83final/6677/OVMS_83_REL_NOTES.PDF), [USB generic driver reference (later VSI edition)](https://docs.vmssoftware.com/vsi-openvms-io-user-s-reference-manual/).
+
 
 ## Related repositories
 
