@@ -6,6 +6,10 @@ int main(void)
 {
     unsigned char p[131],d[128],s[14]={'M','T','h','d',0,0,0,6,0,0,0,1,0,96};
     unsigned int i;
+    unsigned long logical;
+    unsigned char song[28]={'M','T','h','d',0,0,0,6,0,0,0,1,0,96,
+       'M','T','r','k',0,0,0,4,0,0xff,0x2f,0,0,0};
+    unsigned char large[MIDI_FAST_BLOCK+3],payload[MIDI_FAST_BLOCK];
     assert(midi_crc16((const unsigned char*)"123456789",9)==0x29b1);
     assert(midi_crc16(d,0)==0xffff);
     midi_header(p,0x40000UL);
@@ -22,6 +26,14 @@ int main(void)
     s[12]=0x80; assert(!midi_valid_header(s,14)); s[12]=0;
     assert(!midi_valid_header(s,13));
     assert(!midi_valid_header(s,MIDI_CAP+1));
+    assert(midi_valid_chunks(song,26,&logical)&&logical==26);
+    assert(midi_valid_chunks(song,28,&logical)&&logical==26);
+    assert(!midi_valid_chunks(song,25,&logical));
+    song[27]=1;assert(!midi_valid_chunks(song,28,&logical));song[27]=0;
+    song[21]=255;assert(!midi_valid_chunks(song,28,&logical));song[21]=4;
+    memset(payload,0,sizeof payload);midi_block(large,payload,sizeof payload);
+    assert(large[0]==0x42&&!memcmp(large+1,payload,sizeof payload));
+    assert((((unsigned int)large[1025]<<8)|large[1026])==0xb76f);
     puts("MIDI protocol tests passed");
     return 0;
 }
