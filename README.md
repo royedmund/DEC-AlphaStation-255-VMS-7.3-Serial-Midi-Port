@@ -2,6 +2,11 @@
 
 Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3, DEC C, Roland SC-55 (GM1). Development source, not yet compiled or tested on OpenVMS.
 
+## Historical Jazz source
+
+- [JAZZ/](JAZZ/) — original, unmodified Jazz 2.6b OpenVMS distribution and build notes; archive import is checksum-gated.
+- [JAZZ-PICO/](JAZZ-PICO/) — experimental Pico adapter, separate from the original distribution.
+
 ## Project direction — 6 December 2026
 
 The AlphaStation 255 is our primary retro MIDI workstation platform: native OpenVMS C, DECwindows graphics, future GM1 recording, multitrack sequencing, editing and composition. The TRS-80 Model III retains its existing MIDI players, workstation experiments and real-time gaming/Star Siege role. The AlphaStation has its own dedicated Pico 2 and independently maintained firmware; the TRS-80 uses a different physical Pico 2 and separate firmware.

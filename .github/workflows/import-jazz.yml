@@ -1,0 +1,57 @@
+name: Import original Jazz 2.6b VMS archive
+on:
+  push:
+    paths:
+      - '.github/workflows/import-jazz.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve exact historical kit
+        run: |
+          set -euo pipefail
+          expected=1af238f69af3f8d58795f11f1418e2980c5fab6db74f01b73c90c16ac09a9c8e
+          mkdir -p JAZZ
+          for url in \
+            https://www.digiater.nl/openvms/decus/decwindows/jazz-v26b.zip \
+            https://www.digiater.nl/openvms/decus/vmslt06a/tk/jazz-v26b.zip; do
+            if curl --fail --location --retry 1 --max-time 60 "$url" -o /tmp/jazz.zip && printf '%s  %s\n' "$expected" /tmp/jazz.zip | sha256sum -c -; then
+              cp /tmp/jazz.zip JAZZ/jazz-v26b.zip
+              break
+            fi
+          done
+          printf '%s  %s\n' "$expected" JAZZ/jazz-v26b.zip | sha256sum -c -
+      - name: Extract without altering source bytes
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, hashlib
+          root = pathlib.Path("JAZZ")
+          with zipfile.ZipFile(root / "jazz-v26b.zip") as z:
+              assert len(z.infolist()) == 241
+              assert z.testzip() is None
+              members = [i for i in z.infolist() if not i.is_dir()]
+              assert len(members) == 233
+              lines = []
+              for i in members:
+                  p = pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and ".." not in p.parts and p.parts[0] == "jazz-src-v26b"
+                  b = z.read(i)
+                  target = root.joinpath(*p.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(b)
+                  lines.append(f"{hashlib.sha256(b).hexdigest()}  {p.as_posix()}")
+              (root / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+          PY
+          (cd JAZZ && sha256sum --quiet -c SHA256SUMS)
+      - name: Commit original archive and files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f JAZZ
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Preserve exact original Jazz 2.6b OpenVMS distribution"
+          git push origin HEAD:main
