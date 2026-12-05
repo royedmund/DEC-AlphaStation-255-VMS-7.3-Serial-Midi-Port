@@ -6,7 +6,7 @@
 
 Australia's CSIR Mk 1, later renamed CSIRAC, was developed at the Sydney Radiophysics Laboratory of CSIR (later CSIRO), ran its first test program on 14 November 1949, and pioneered real-time computer music. Programmer Geoff Hill used timed electrical pulses sent to a loudspeaker rather than a modern synthesiser. The machine performed Kenneth J. Alford's 1914 *Colonel Bogey March* at the Sydney Conference of Automatic Computing Machines in 1951. No known contemporary recording of that performance survives. Paul Doornbusch and collaborators reconstructed its sound through surviving paper tapes, technical documentation and engineers' knowledge.
 
-The first ten seconds retain the existing monophonic GM square-wave interpretation of the familiar march. It is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The **Electronic Warp — Celebration** revision develops the Colonel Bogey contour throughout: bright saw-wave stabs, bouncing octave synth bass, crystal plucks, rapidly interlocking arpeggios and increasingly energetic percussion expand the electronic sound. Later sections shift towards relative-major harmony and a rising, newly composed answer to the original motif. Strings, brass, timpani and flute contribute to a joyful 192 BPM electronic/orchestral jubilee. A four-bar decelerating coda progressively removes instruments, then all channels are silenced and the exact original ten-second square-wave sequence returns alone. No original recordings or samples are embedded; retired demos remain in Git history.
+The first ten seconds retain the existing monophonic GM square-wave interpretation of the familiar march. It is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The **Electronic Warp — Celebration** revision develops the Colonel Bogey contour throughout: bright saw-wave stabs, bouncing octave synth bass, crystal plucks, rapidly interlocking arpeggios and increasingly energetic percussion expand the electronic sound. Later sections shift towards relative-major harmony and a rising, newly composed answer to the original motif. Strings, brass, timpani and flute contribute to a joyful 192 BPM electronic/orchestral jubilee. A four-bar decelerating coda progressively removes instruments, then all channels are silenced and the exact original ten-second square-wave sequence returns alone. Around 1:11–1:18, a two-channel dial-up modem homage adds dial tone, dual-tone digits, ringback, an answer carrier, rapid alternating training tones, pitch-swept squeals and connection chatter, with the original music still playing underneath. The effect uses GM square-wave notes and pitch bend, not a sampled modem or an actual communications signal. No original recordings or samples are embedded; retired demos remain in Git history.
 
 | Approx. start | Section | Tempo |
 |---|---|---|
@@ -16,6 +16,7 @@ The first ten seconds retain the existing monophonic GM square-wave interpretati
 | 0:41 | Tape speed wobble | 136 BPM |
 | 0:55 | Digital pop chorus | 144 BPM |
 | 1:08 | Clock fault / orchestral pulse | 152 BPM |
+| 1:11–1:18 | Dial-up modem handshake (over the music) | 152 BPM |
 | 1:21 | Overclocked stutter | 160 BPM |
 | 1:33 | Warp drive | 172 BPM |
 | 1:44 | Neon symphony | 180 BPM |
@@ -25,7 +26,7 @@ The first ten seconds retain the existing monophonic GM square-wave interpretati
 | 2:22 | All sounds off / half-second pause | 120 BPM |
 | 2:22 | Exact opening motif reprise, square wave alone | 120 BPM |
 
-GM1, SMF format 1, 15 tracks, 96 PPQN, 47,883 bytes, 152.493 seconds, 5,041 note-ons; peak 15 simultaneous MIDI notes (not a hardware partial count). Target Roland SC-55 and dedicated AlphaStation Pico 2; below 256 KiB upload limit. No GS-specific sounds or SysEx. Structural validation checked chunk boundaries, VLQs, matched note events, all 15 end-of-track events, tempo changes, identical opening and closing note sequences and preservation of the previous opening. Physical playback, partial usage and audible quality remain to be tested.
+GM1, SMF format 1, 17 tracks, 96 PPQN, 49,421 bytes, 152.493 seconds, 5,129 note-ons; peak 15 simultaneous MIDI notes (not a hardware partial count). Target Roland SC-55 and dedicated AlphaStation Pico 2; below 256 KiB upload limit. No GS-specific sounds or SysEx. Structural validation checked chunk boundaries, VLQs, matched note events, all 17 end-of-track events, tempo changes, identical opening and closing note sequences and preservation of all previous note events and tempos. Physical playback, partial usage and audible quality remain to be tested.
 
 Rebuild from this directory: `node CSIRAC.js ACMSDEMO.MID`. Transfer in binary mode and use MIDIPLAY or MIDIVIS as described in the [project README](../../README.md).
 

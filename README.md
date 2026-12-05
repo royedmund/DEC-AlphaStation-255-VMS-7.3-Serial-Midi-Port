@@ -12,7 +12,7 @@ In 1951, the computer publicly performed Kenneth J. Alford's *Colonel Bogey Marc
 
 ### Boot Sequence: A Digital Odyssey — Electronic Warp / Celebration
 
-The demonstration begins with ten seconds of simple monophonic square-wave music inspired by CSIRAC, develops the Colonel Bogey motif into increasingly joyful electronic pop with bright synth chords, octave bass, arpeggios, strings, brass, timpani and digital effects, reaches a 192 BPM celebration, then gradually winds down and returns to the original unaccompanied motif. It is an independent tribute, not an exact historical audio reconstruction or an official commission from CSIRO or the Australian Computer Museum Society (ACMS).
+The demonstration begins with ten seconds of simple monophonic square-wave music inspired by CSIRAC, develops the Colonel Bogey motif into increasingly joyful electronic pop with bright synth chords, octave bass, arpeggios, strings, brass, timpani and digital effects, includes a nostalgic dial-up modem handshake around the middle, reaches a 192 BPM celebration, then gradually winds down and returns to the original unaccompanied motif. It is an independent tribute, not an exact historical audio reconstruction or an official commission from CSIRO or the Australian Computer Museum Society (ACMS).
 
 Historical inspiration and further reading:
 

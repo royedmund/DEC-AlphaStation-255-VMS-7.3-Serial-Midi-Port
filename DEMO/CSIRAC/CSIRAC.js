@@ -1,7 +1,7 @@
 // CSIRAC Heritage Edition - Colonel Bogey: Electronic Warp - Celebration
 // Node.js: node CSIRAC.js ACMSDEMO.MID
 function csiracEdition(){
- const Q=96, tracks=Array.from({length:15},()=>[]);let order=0;
+ const Q=96, tracks=Array.from({length:17},()=>[]);let order=0;
  const be=(n,k)=>Array.from({length:k},(_,i)=>(n>>>(8*(k-i-1)))&255);
  const ascii=s=>Array.from(s,c=>c.charCodeAt(0)&127);
  const vlq=n=>{if(!Number.isInteger(n)||n<0||n>0xfffffff)throw Error('VLQ');let a=[n&127];while((n>>>=7)>0)a.unshift((n&127)|128);return a};
@@ -16,7 +16,7 @@ function csiracEdition(){
  const init=(tr,b,p,vol,pan)=>{pg(tr,b,p);cc(tr,b,7,vol);cc(tr,b,10,pan);cc(tr,b,11,127);cc(tr,b,91,0);cc(tr,b,93,0);cc(tr,b,1,0);bend(tr,b,8192)};
  meta(0,0,3,'CSIRAC 1951 - Colonel Bogey: Electronic Warp - Celebration');
  meta(0,0,6,'1951 - CSIRAC / Colonel Bogey');tempo(0,120);
- const names=['Square melody','Warp lead','Synth bass','Digital arpeggio','Synth harmony','Tape motor','Glitch bleeps','Sci-fi sweep','Drum machine','Orchestral strings','French horns / brass','Timpani','Orchestral woodwinds','Neon synth stabs'];
+ const names=['Square melody','Warp lead','Synth bass','Digital arpeggio','Synth harmony','Tape motor','Glitch bleeps','Sci-fi sweep','Drum machine','Orchestral strings','French horns / brass','Timpani','Orchestral woodwinds','Neon synth stabs','Dial-up modem originate','Dial-up modem answer'];
  names.forEach((n,i)=>meta(i+1,0,3,n));
  init(1,0,80,95,64);
  // Exact ten-second opening from the previous CSIRAC Heritage Edition.
@@ -154,6 +154,55 @@ function csiracEdition(){
    if(bar===3||bar===7){bend(8,t+2.5,2700);note(8,t+2.53,57+key,1.12,76);bend(8,t+3,14300);bend(8,t+3.72,8192)}
   }
  }
+ // Mid-song dial-up homage: two independent GM square-wave channels.
+ // Musical approximation of telephone dial tones, DTMF-like digits,
+ // carrier/answer tones, training chirps and a final connection signal.
+ // Frequencies are mapped to the nearest MIDI note and default +/-2
+ // semitone pitch bend; this is not a real modem waveform or data stream.
+ const modem=20+4*32+8;
+ meta(0,modem,6,'Dial-up modem - dial, answer, negotiate, connect');
+ init(15,modem,80,82,40);init(16,modem,80,78,88);
+ for(const tr of [4,5,14])cc(tr,modem,11,74);
+ function modemTone(tr,b,hz,d,v){
+  const sem=69+12*Math.log2(hz/440),n=Math.round(sem);
+  bend(tr,b,Math.max(0,Math.min(16383,Math.round(8192+(sem-n)*4096))));
+  note(tr,b,n,d,v);
+ }
+ modemTone(15,modem,350,.64,74);modemTone(16,modem,440,.64,74);
+ const digits=[[697,1209],[770,1336],[852,1477],[941,1336],[697,1477],[770,1209]];
+ for(let k=0;k<digits.length;k++){
+  const b=modem+.8+k*.25;
+  modemTone(15,b,digits[k][0],.15,90);modemTone(16,b,digits[k][1],.15,88);
+ }
+ // Alternating ringback and answer carrier; a familiar high whistle.
+ modemTone(15,modem+2.5,440,.55,80);modemTone(16,modem+2.5,480,.55,78);
+ modemTone(15,modem+3.25,440,.55,80);modemTone(16,modem+3.25,480,.55,78);
+ modemTone(16,modem+4,2100,1.25,100);
+ modemTone(15,modem+4.35,1300,.6,88);
+ // Rapid FSK-style negotiation and pitch-swept training squeals.
+ for(let k=0;k<16;k++){
+  const b=modem+5.5+k*.125;
+  modemTone(15,b,[1200,2200,1200,2200,2200,1200,1200,2200][k%8],.083,96-k%3*5);
+  modemTone(16,b+.05,[1650,1850,1850,1650][k%4],.06,82);
+ }
+ for(let k=0;k<4;k++){
+  const b=modem+7.75+k*.8;
+  modemTone(15,b,1450+k*175,.61,93);
+  for(let j=1;j<=5;j++)bend(15,b+j*.10,[3500,11000,15000,6500,8192][j-1]);
+  modemTone(16,b+.12,2500-k*220,.48,84);
+  for(let j=1;j<=4;j++)bend(16,b+.12+j*.09,[12500,4000,11500,8192][j-1]);
+ }
+ // A short burst of digital chatter resolves into the song's rising motif.
+ for(let k=0;k<24;k++){
+  const b=modem+11+k*.10;
+  modemTone(k%2?16:15,b,[980,2100,1300,1850,2225,1650,1200][(k*5)%7],.065,85+k%4*3);
+ }
+ for(const [b,n] of [[13.5,69],[14,66],[14.5,68],[15,69]]){
+  bend(15,modem+b,8192);note(15,modem+b,n+24,.29,87);
+ }
+ for(const tr of [15,16]){bend(tr,modem+15.75,8192);cc(tr,modem+15.75,123,0)}
+ for(const tr of [4,5,14])cc(tr,modem+16,11,127);
+ meta(0,modem+16,6,'Modem connected - electronic celebration resumes');
  // Return to the dry original motif: the computer winds back to 1951.
  const wind=20+sections.length*32;
  // A decelerating four-bar coda sheds the orchestra, drums and synths
@@ -174,15 +223,15 @@ function csiracEdition(){
  const cutoff=wind+16;
  // Hard stop including residual release tails. One beat of silence before
  // the exact original ten-second opening is replayed, entirely alone.
- for(let tr=1;tr<15;tr++){cc(tr,cutoff,120,0);cc(tr,cutoff,123,0);bend(tr,cutoff,8192);cc(tr,cutoff,1,0);cc(tr,cutoff,91,0);cc(tr,cutoff,93,0)}
+ for(let tr=1;tr<17;tr++){cc(tr,cutoff,120,0);cc(tr,cutoff,123,0);bend(tr,cutoff,8192);cc(tr,cutoff,1,0);cc(tr,cutoff,91,0);cc(tr,cutoff,93,0)}
  tempo(cutoff,120);meta(0,cutoff,6,'Power down - silence');
  const endStart=cutoff+1;
  meta(0,endStart,6,'1951 - final square-wave reprise');
  init(1,endStart,80,95,64);
  for(const [b,n,d] of motif)note(1,endStart+b,n,Math.round(d*Q*.81)/Q,79);
  const end=endStart+20;
- for(let tr=0;tr<15;tr++)put(tr,end,[255,47,0],9);
- const out=[...ascii('MThd'),...be(6,4),...be(1,2),...be(15,2),...be(Q,2)];
+ for(let tr=0;tr<17;tr++)put(tr,end,[255,47,0],9);
+ const out=[...ascii('MThd'),...be(6,4),...be(1,2),...be(17,2),...be(Q,2)];
  for(const tr of tracks){tr.sort((a,b)=>a.t-b.t||a.p-b.p||a.order-b.order);let last=0,body=[];
   for(const e of tr){body.push(...vlq(e.t-last),...e.bytes);last=e.t}
   out.push(...ascii('MTrk'),...be(body.length,4),...body);
