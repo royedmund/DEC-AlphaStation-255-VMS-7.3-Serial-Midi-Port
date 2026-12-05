@@ -157,7 +157,7 @@ function csiracEdition(){
  // Five evenly spaced dial-up homages, using the same two GM channels.
  // Scale the handshake in real seconds, not beats, so its acceleration is
  // independent of the composition's changing tempo. No sampled audio.
- const starts=[22,47,72,97,122], speeds=[1.10,.94,.80,.66,.52];
+ const starts=[26,52,78,104,130], speeds=[1.10,.94,.80,.66,.52];
  const timeline=[{b:0,sec:0,bpm:120}];
  let seconds=10;
  for(let k=0;k<sections.length;k++){
