@@ -1,0 +1,7 @@
+FIRMWARE/upstream/
+FIRMWARE/build-*/
+*.OBJ
+*.EXE
+*.LIS
+*.MAP
+*.uf2
