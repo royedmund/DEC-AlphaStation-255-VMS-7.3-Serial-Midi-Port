@@ -30,8 +30,8 @@ No changes to upstream Pico firmware or TRS-80 projects; a local build-time baud
 flowchart TD
     K["USB MIDI controller keyboard<br/>USB MIDI Class 1.0"]
     P["PCI USB host controller<br/>Compatible chipset to be investigated"]
-    subgraph V["OpenVMS Alpha V7.3 — DEC AlphaStation 255"]
-        U["USB host driver and stack"]
+    subgraph V["OpenVMS Alpha V8.3 — DEC AlphaStation 255 (future upgrade)"]
+        U["USB host driver and stack<br/>Generic USB driver / QIO to investigate"]
         M["Native MIDI device interface<br/>USB MIDI packets · Event queues · Timestamps"]
         W["DECwindows MIDI Workstation"]
         U <--> M
@@ -45,9 +45,16 @@ flowchart TD
     class U,M,W software
 ```
 
-*Proposed long-term architecture. PCI controller compatibility and USB stack availability under OpenVMS V7.3 remain unverified.*
+*Proposed long-term architecture. PCI controller compatibility and USB stack operation on the AlphaStation 255 under OpenVMS V8.3 remain unverified.*
 
-This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport remains the initial implementation and fallback.
+This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport on V7.3 remains the initial implementation and fallback.
+
+The long-term USB research target is OpenVMS Alpha V8.3, not the current V7.3 installation. HP's V8.3 new-features documentation describes a generic USB driver with a $QIO API; however, the V8.3 Alpha software product description (SPD 82.35.14) limits officially supported USB hardware to the AlphaServer ES47, ES80 and GS1280, at low/full speed. The AlphaStation 255 is listed as an OS-supported model but not as a supported USB platform. PCI card and stack operation on this workstation therefore remain experimental.
+
+For an in-place upgrade, the V8.3 release notes specify V7.3 -> V7.3-2 -> V8.3. Before attempting this much later, verify media, licensing, firmware, patches and DECwindows compatibility; preserve a bootable V7.3 backup and test the existing serial MIDI applications after each stage. Investigate the generic USB driver (SYS$UGDRIVER) and user-mode $QIO before considering a custom kernel-mode MIDI driver.
+
+References: [V8.3 new features](https://wiki.vmssoftware.com/OpenVMS_Version_8.3), [HP SPD 82.35.14](https://manualzilla.com/doc/7031212/hp-openvms-8.3-1h1-user-s-manual), [V8.3 release notes](https://www.digiater.nl/openvms/doc/alpha-v8.3/83final/6677/OVMS_83_REL_NOTES.PDF), [USB generic driver reference (later VSI edition)](https://docs.vmssoftware.com/vsi-openvms-io-user-s-reference-manual/).
+
 
 ## Prepare the port
 
