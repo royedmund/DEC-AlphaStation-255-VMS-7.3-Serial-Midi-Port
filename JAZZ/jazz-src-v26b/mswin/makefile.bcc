@@ -1,0 +1,118 @@
+#
+# File:		makefile.bcc
+# Author:	Julian Smart
+# Created:	1993
+# Updated:	
+# Copyright:	(c) 1993, AIAI, University of Edinburgh
+#
+# "%W% %G%"
+#
+# Makefile : Builds JAZZ executable
+
+!if "$(BCCDIR)" == ""
+!error You must define the BCCDIR variable in autoexec.bat, e.g. BCCDIR=d:\bc4
+!endif
+
+!if "$(WXWIN)" == ""
+!error You must define the WXWIN variable in autoexec.bat, e.g. WXWIN=c:\wx
+!endif
+
+JAZZDIR = ..
+WXDIR = $(WXWIN)
+THISDIR = $(JAZZDIR)\mswin
+WXLIB = $(WXDIR)\lib\wx.lib
+LIBS= $(WXLIB) cwl mathwl import
+INC=-I$(WXDIR)\include\base -I$(WXDIR)\include\msw -I$(JAZZDIR)\src
+CFG=$(WXDIR)\src\wxwin.cfg
+
+!ifndef FINAL
+FINAL=0
+!endif
+
+!if "$(FINAL)" == "0"
+#LINKFLAGS=/v /Vt /Twe /s /L$(WXDIR)\lib;$(BCCDIR)\lib
+LINKFLAGS=/Vt /Twe /s /L$(WXDIR)\lib;$(BCCDIR)\lib
+OPT = -Od
+DEBUG_FLAGS= -v
+!else
+LINKFLAGS=/Twe /L$(WXDIR)\lib;$(BCCDIR)\lib
+OPT = -O2
+DEBUG_FLAGS=
+!endif
+CPPFLAGS=$(DEBUG_FLAGS) $(OPT) $(INC) @$(CFG)
+
+OBJECTS = WINPLAY.OBJ\
+	COMMAND.OBJ 	CTRLEDIT.OBJ	DIALOGS.OBJ 	DYNARRAY.OBJ\
+	EVENTS.OBJ   EVENTWIN.OBJ	FILTER.OBJ  	GS_DLG1.OBJ\
+ 	GS_DLG2.OBJ 	HARMONY.OBJ  JAZZ.OBJ    	MACTION.OBJ\
+ 	MSTDFILE.OBJ	PIANOWIN.OBJ 	PLAYER.OBJ\
+  	RANDOM.OBJ  	RHYTHM.OBJ  	SONG.OBJ    	TRACK.OBJ\
+    	TRACKWIN.OBJ	UTIL.OBJ    	ABOUT.OBJ	HARMONYP.OBJ\
+	GUITAR.OBJ	hbanalyz.obj	toolbar.obj
+
+jazz:    jazz.exe
+
+all:    jazz.exe
+
+jazz.exe:    $(WXLIB) $(OBJECTS) jazz.def jazz.res jazzdll.lib
+        tlink $(LINKFLAGS) @&&!
+c0wl.obj jazz.obj+
+WINPLAY.OBJ+
+COMMAND.OBJ 	CTRLEDIT.OBJ	DIALOGS.OBJ 	DYNARRAY.OBJ+
+EVENTS.OBJ   EVENTWIN.OBJ	FILTER.OBJ  	GS_DLG1.OBJ+
+GS_DLG2.OBJ 	HARMONY.OBJ    	MACTION.OBJ+
+MSTDFILE.OBJ	PIANOWIN.OBJ 	PLAYER.OBJ+
+RANDOM.OBJ  	RHYTHM.OBJ  	SONG.OBJ    	TRACK.OBJ+
+TRACKWIN.OBJ	UTIL.OBJ    	ABOUT.OBJ	HARMONYP.OBJ+
+GUITAR.OBJ	hbanalyz.obj	toolbar.obj
+jazz
+nul
+jazzdll.lib+
+$(LIBS)
+jazz.def
+!
+        rc -31 -K jazz.res
+
+.cxx.obj:
+	bcc $(CPPFLAGS) -c {$< }
+
+WINPLAY.OBJ: winplay.cxx winplay.h jazzdll.h ..\src\player.h ..\src\trackwin.h ..\src\jazz.h
+JAZZDLL.OBJ: jazzdll.cxx jazzdll.h
+COMMAND.OBJ: ..\src\command.cxx ..\src\command.h ..\src\song.h ..\src\track.h ..\src\events.h
+CTRLEDIT.OBJ: ..\src\ctrledit.cxx ..\src\ctrledit.h ..\src\random.h ..\src\dynarray.h ..\src\eventwin.h ..\src\maction.h ..\src\util.h ..\src\filter.h ..\src\events.h ..\src\song.h ..\src\track.h
+DIALOGS.OBJ: ..\src\dialogs.cxx ..\src\dialogs.h ..\src\eventwin.h ..\src\maction.h ..\src\util.h ..\src\filter.h ..\src\events.h ..\src\song.h ..\src\track.h ..\src\command.h ..\src\jazz.h
+DYNARRAY.OBJ: ..\src\dynarray.cxx
+EVENTS.OBJ: ..\src\events.cxx
+EVENTWIN.OBJ: ..\src\eventwin.cxx
+FILTER.OBJ: ..\src\filter.cxx
+GS_DLG1.OBJ: ..\src\gs_dlg1.cxx ..\src\gs_dlgs.h
+GS_DLG2.OBJ: ..\src\gs_dlg2.cxx ..\src\gs_dlgs.h
+HARMONY.OBJ: ..\src\harmony.cxx
+HARMONYP.OBJ: ..\src\harmonyp.cxx
+JAZZ.OBJ: ..\src\jazz.cxx ..\src\version.h winplay.h jazzdll.h
+MACTION.OBJ: ..\src\maction.cxx
+MASCFILE.OBJ: ..\src\mascfile.cxx
+MSTDFILE.OBJ: ..\src\mstdfile.cxx
+PIANOWIN.OBJ: ..\src\pianowin.cxx
+PLAYER.OBJ: ..\src\player.cxx ..\src\config.h
+RANDOM.OBJ: ..\src\random.cxx
+RHYTHM.OBJ: ..\src\rhythm.cxx
+SONG.OBJ: ..\src\song.cxx
+TRACK.OBJ: ..\src\track.cxx
+TRACKWIN.OBJ: ..\src\trackwin.cxx ..\src\gs_dlgs.h ..\src\config.h winplay.h jazzdll.h
+UTIL.OBJ: ..\src\util.cxx
+ABOUT.OBJ: ..\src\about.cxx ..\src\version.h
+GUITAR.OBJ: ..\src\guitar.cxx
+hbanalyz.obj: ..\src\hbanalyz.cxx
+toolbar.obj: ..\src\toolbar.cxx
+
+jazz.res :      jazz.rc $(WXDIR)\include\msw\wx.rc
+    rc -r /i$(BCCDIR)\include /i$(WXDIR)\include\msw /i$(WXDIR)\contrib\fafa jazz
+
+clean:
+        -erase *.obj
+        -erase *.exe
+        -erase *.res
+        -erase *.map
+        -erase *.rws
+

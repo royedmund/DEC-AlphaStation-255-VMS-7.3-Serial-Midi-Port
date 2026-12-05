@@ -1,0 +1,25 @@
+/* XPM */
+static char *tb_shiftr[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 4 1",
+"  c #c3c3c3",
+". c Gray0",
+"X c Gray51",
+"o c Red",
+/* pixels */
+"    .           ",
+"    ..          ",
+"    ..X         ",
+"    .X.   o     ",
+"    . .X  oo    ",
+"    . X.   oo   ",
+"    .  .    oo  ",
+"    .  .     oo ",
+"    . .     oo  ",
+"    .      oo   ",
+" ....     oo    ",
+".....     o     ",
+".....           ",
+" ...            ",
+"                "
+};

@@ -1,0 +1,25 @@
+/* XPM */
+static char *tb_delchord[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 4 1",
+"  c #c3c3c3",
+". c Red",
+"X c Gray0",
+"o c White",
+/* pixels */
+"                ",
+"             .. ",
+"  ..        ..  ",
+"   ..      ..   ",
+"    ..XXXX..    ",
+"    X..oo..X    ",
+"    Xo....oX    ",
+"    Xo...ooX    ",
+"    X..o..oX    ",
+"    ..XXX..X    ",
+"   ..     ..    ",
+"  ..       ..   ",
+"  .         ..  ",
+"             .. ",
+"                "
+};

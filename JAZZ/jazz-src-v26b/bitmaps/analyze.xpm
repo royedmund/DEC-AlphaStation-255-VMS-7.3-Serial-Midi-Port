@@ -1,0 +1,25 @@
+/* XPM */
+static char *tb_analyze[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 4 1",
+"  c #c3c3c3",
+". c Gray0",
+"X c White",
+"o c Red",
+/* pixels */
+"                ",
+"        ........",
+"        .XXXXXX.",
+"     .  .XXXXXX.",
+"     .  .XXXXXX.",
+"     .  .XXXXXX.",
+"     .  ........",
+"     .          ",
+"     .     o    ",
+"     .     oo   ",
+"  .... ooooooo  ",
+" ..... ooooooo  ",
+" .....     oo   ",
+"  ...      o    ",
+"                "
+};

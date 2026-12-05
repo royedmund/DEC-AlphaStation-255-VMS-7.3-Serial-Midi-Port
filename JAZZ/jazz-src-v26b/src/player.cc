@@ -1,0 +1,1511 @@
+/*
+**  jazz - a midi sequencer for Linux
+**
+**  Copyright (C) 1994-1996 Andreas Voss (andreas@avix.rhein-neckar.de)
+**
+**  Copyright (C) 1995-1996 Per Sigmond (Per.Sigmond@hia.no)
+**
+**  This program is free software; you can redistribute it and/or modify
+**  it under the terms of the GNU General Public License as published by
+**  the Free Software Foundation; either version 2 of the License, or
+**  (at your option) any later version.
+**
+**  This program is distributed in the hope that it will be useful,
+**  but WITHOUT ANY WARRANTY; without even the implied warranty of
+**  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**  GNU General Public License for more details.
+**
+**  You should have received a copy of the GNU General Public License
+**  along with this program; if not, write to the Free Software
+**  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+*/
+#include "wx.h"
+#pragma hdrstop
+
+#include "player.h"
+#include "trackwin.h"
+#include "jazz.h"
+#include <stdlib.h>
+#include <assert.h>
+#include <string.h>
+
+#define dprintf(a) // printf a
+#define ddprintf(a)  printf a
+
+// extern "C" unsigned long ntohl( unsigned long );
+
+#define CLOCK_TO_HOST_TICKS 15 			// midinetd sends clock
+						// information every 15'th
+						// tick
+
+#define FIRST_DELTACLOCK 720
+						// First time send events up to
+						// 720 ticks ahead in time
+						// (often 6 quarter
+						// notes)
+
+#define DELTACLOCK 960				// Later send events up to
+						// 960 ticks ahead in time
+						// (often 8 quarter
+						// notes)
+
+#define ADVANCE_PLAY 480			// Send more events to midinetd
+						// 480 ticks in time ahead of last
+						// written events (often 4
+						// quarternotes, which is also
+						// often one bar).
+
+char *midinethost = NULL;
+char *midinetservice = NULL;
+
+
+#include <fcntl.h>
+
+
+
+
+tPlayer *Midi = 0;
+
+// ------------------------- tPlayLoop --------------------------
+
+tPlayLoop::tPlayLoop()
+{
+  Reset();
+}
+
+void tPlayLoop::Reset()
+{
+  StartClock = StopClock  = 0;
+}
+
+void tPlayLoop::Set(long Start, long Stop)
+{
+  StartClock = Start;
+  StopClock  = Stop;
+}
+
+
+long tPlayLoop::Ext2IntClock(long Clock)
+{
+  if (StopClock) {
+    return (Clock - StartClock) % (StopClock - StartClock) + StartClock;
+  }
+  return Clock;
+}
+
+long tPlayLoop::Int2ExtClock(long Clock)
+{
+  return Clock;
+}
+
+void tPlayLoop::PrepareOutput(tEventArray *buf, tSong *s, long ExtFr, long ExtTo)
+{
+  long fr = Ext2IntClock(ExtFr);
+  long delta = ExtFr - fr;
+  long size = ExtTo - ExtFr;
+  while (StopClock && fr + size > StopClock)
+  {
+    s->MergeTracks(fr, StopClock, buf, delta);
+    size  -= StopClock - fr;
+    fr     = StartClock;
+    delta += StopClock - StartClock;
+  }
+  if (size > 0)
+    s->MergeTracks(fr, fr + size, buf, delta);
+
+}
+
+// ------------------------- tPlayer ---------------------
+
+
+tPlayer::tPlayer(tSong *song)
+{
+  Song = song;
+  OutClock = 0;
+  Playing = 0;
+  PlayLoop = new tPlayLoop();
+}
+
+tPlayer::~tPlayer()
+{
+  delete PlayLoop;
+}
+
+
+void tPlayer::StartPlay(long Clock, long LoopClock, int Continue)
+{
+  int i;
+
+  if (LoopClock > 0)
+    PlayLoop->Set(Clock, LoopClock);
+  else
+    PlayLoop->Reset();
+
+  Clock = PlayLoop->Int2ExtClock(Clock);
+  PlayBuffer.Clear();
+  RecdBuffer.Clear();
+
+  tTrack *t;
+
+  if ( !Continue ) {
+    // Send Volume, Pan, Chorus, etc
+    for (i = 0; i < Song->nTracks; i++)
+    {
+      t = Song->GetTrack(i);
+      if (t->UseForRythm)
+  	OutNow(t->UseForRythm);
+      if (t->Bank)
+        OutNow(t->Bank);
+      if (t->Patch)
+        OutNow(t->Patch);
+      if (t->Volume)
+        OutNow(t->Volume);
+      if (t->Pan)
+        OutNow(t->Pan);
+      if (t->Reverb)
+        OutNow(t->Reverb);
+      if (t->Chorus)
+        OutNow(t->Chorus);
+      if (t->VibRate)
+        OutNow(t->VibRate);
+      if (t->VibDepth)
+        OutNow(t->VibDepth);
+      if (t->VibDelay)
+        OutNow(t->VibDelay);
+      if (t->Cutoff)
+        OutNow(t->Cutoff);
+      if (t->Resonance)
+        OutNow(t->Resonance);
+      if (t->EnvAttack)
+        OutNow(t->EnvAttack);
+      if (t->EnvDecay)
+        OutNow(t->EnvDecay);
+      if (t->EnvRelease)
+        OutNow(t->EnvRelease);
+      int j;
+      if (!t->DrumParams.IsEmpty())
+      {
+	  tDrumInstrumentParameter *dpar = t->DrumParams.FirstElem();
+	  while ( dpar )
+	  {
+		for (j = drumPitchIndex; j < numDrumParameters; j++)
+		{
+			if (dpar->Get(j))
+				OutNow(dpar->Get(j));
+		}
+		dpar = t->DrumParams.NextElem( dpar );
+	  }
+      }
+      if (t->BendPitchSens)
+        OutNow(t->BendPitchSens);
+      for (j = mspModPitchControl; j < mspModulationSysexParameters; j++) {
+	if (t->ModulationSettings[j])
+		OutNow(t->ModulationSettings[j]);
+      }
+      for (j = bspBendPitchControl; j < bspBenderSysexParameters; j++) {
+	if (t->BenderSettings[j])
+		OutNow(t->BenderSettings[j]);
+      }
+      for (j = cspCAfPitchControl; j < cspCAfSysexParameters; j++) {
+	if (t->CAfSettings[j])
+		OutNow(t->CAfSettings[j]);
+      }
+      for (j = pspPAfPitchControl; j < pspPAfSysexParameters; j++) {
+	if (t->PAfSettings[j])
+		OutNow(t->PAfSettings[j]);
+      }
+      for (j = cspCC1PitchControl; j < cspCC1SysexParameters; j++) {
+	if (t->CC1Settings[j])
+		OutNow(t->CC1Settings[j]);
+      }
+      for (j = cspCC2PitchControl; j < cspCC2SysexParameters; j++) {
+	if (t->CC2Settings[j])
+		OutNow(t->CC2Settings[j]);
+      }
+      if (t->CC1ControllerNr)
+        OutNow(t->CC1ControllerNr);
+      if (t->CC2ControllerNr)
+        OutNow(t->CC2ControllerNr);
+      if (UseReverbMacro) {
+    	if (t->ReverbType)
+	      OutNow(t->ReverbType);
+      }
+      else {
+    	for (j = 0; j < rspReverbSysexParameters; j++) {
+		if (t->ReverbSettings[j])
+			OutNow(t->ReverbSettings[j]);
+    	}
+      }
+      if (UseChorusMacro) {
+    	if (t->ChorusType)
+      		OutNow(t->ChorusType);
+      }
+      else {
+    	for (j = 0; j < cspChorusSysexParameters; j++) {
+		if (t->ChorusSettings[j])
+			OutNow(t->ChorusSettings[j]);
+	}
+      }
+      if (t->PartialReserve)
+	OutNow(t->PartialReserve);
+      if (t->MasterVol)
+	OutNow(t->MasterVol);
+      if (t->MasterPan)
+	OutNow(t->MasterPan);
+      if (t->RxChannel)
+	OutNow(t->RxChannel);
+      if (t->RxCAf)
+	OutNow(t->RxCAf);
+      if (t->RxPAf)
+	OutNow(t->RxPAf);
+    } // for
+  } // if !Continue
+
+  t = Song->GetTrack(0);
+  if ( t->Speed )
+    OutNow(t->Speed);
+
+  // Send songpointer?
+  if (RealTimeOut)
+  {
+	uchar s[2];
+	s[0] = Clock & 0x7f;
+	s[1] = (Clock & 0x3fff) >> 7;
+	tSongPtr SongPtr( 0, s, 2 );
+	OutNow( &SongPtr );
+  }
+
+  //SetSoftThru( SoftThru );
+  SetHardThru( HardThru );
+
+  OutClock = Clock + FIRST_DELTACLOCK;
+  TrackWin->NewPlayPosition(PlayLoop->Ext2IntClock(Clock));
+  PlayLoop->PrepareOutput(&PlayBuffer, Song, Clock, Clock + FIRST_DELTACLOCK);
+  PlayBuffer.Length2Keyoff();
+  // Notify();
+
+  // Notify() has to be called very often because voxware
+  // midi thru is done there
+  Start(25);	// wxTimer: call Notify every 25 ms
+
+  Playing = 1;
+}
+
+
+void tPlayer::StopPlay()
+{
+  Stop();	// stop wxTimer
+  Playing = 0;
+  TrackWin->NewPlayPosition(-1L);
+}
+
+
+void tPlayer::Notify()
+{
+  // called by timer
+  long Now = GetRealTimeClock();
+
+  if (Now < 0) return;
+
+  // time to put more events
+  if ( Now >= (OutClock - ADVANCE_PLAY) )
+  {
+    dprintf(("*** Notify: more events to playbuffer\n"));
+    PlayLoop->PrepareOutput(&PlayBuffer, Song, OutClock, Now + DELTACLOCK);
+    OutClock = Now + DELTACLOCK;
+    PlayBuffer.Length2Keyoff();
+  }
+
+  // optimization:
+  //
+  // if (there are some events to be played)
+  //   send them to driver
+  // else
+  //   tell the driver that there is nothing to do at the moment
+  if (PlayBuffer.nEvents && PlayBuffer.Events[0]->Clock < OutClock)
+    FlushToDevice();
+  else
+    OutBreak();	// does nothing unless OutClock has changed
+}
+
+
+void tPlayer::FlushToDevice()
+// try to send all events up to OutClock to device
+{
+  int BufferFull = 0;
+
+  tEventIterator Iterator(&PlayBuffer);
+  tEvent *e = Iterator.Range(0, OutClock);
+  while (!BufferFull && e)
+  {
+    if (OutEvent(e) != 0)
+      BufferFull = 1;
+    else
+    {
+      e->Kill();
+      e = Iterator.Next();
+    }
+  }
+
+  if (!BufferFull)
+    OutBreak();
+  PlayBuffer.Cleanup(0);
+}
+
+
+void tPlayer::AllNotesOff(int Reset)
+{
+  tControl NoteOff(0, 0, 0x7B, 0);
+  tPitch   Pitch  (0, 0, 0);
+  tControl CtrlRes(0, 0, 0x79, 0);
+
+  for (int i = 0; i < 16; i++)
+  {
+    NoteOff.Channel = i; OutNow(&NoteOff);
+    Pitch.Channel = i;   OutNow(&Pitch);
+    CtrlRes.Channel = i; OutNow(&CtrlRes);
+  }
+  if (Reset) {
+	uchar val = 0;
+	uchar *d = SysExDT1( 0x40, 0x00, 0x7f, 1, &val );
+	tSysEx GsReset( 0, d, 10 );
+	OutNow( &GsReset );
+	delete d;
+  }
+}
+
+
+
+// ----------------------------------------------------------------------------------------------
+// MPU-Player
+// ----------------------------------------------------------------------------------------------
+
+#ifdef DEV_MPU401
+
+tMpuPlayer::tMpuPlayer(tSong *song)
+  : tPlayer(song)
+{
+	midinethost = getenv("MIDINETHOST");
+	if (!midinethost || !strlen(midinethost)) {
+		midinethost = "localhost";
+	}
+	midinetservice = getenv("MIDINETSERVICE");
+	if (!midinetservice || !strlen(midinetservice)) {
+		midinetservice = MIDINETSERVICE;
+	}
+	dev = midinetconnect( midinethost, midinetservice );
+}
+
+
+
+tMpuPlayer::~tMpuPlayer()
+{
+  close(dev);
+}
+
+
+int tMpuPlayer::Installed()
+{
+  return dev >= 0;
+}
+
+
+#if DB_WRITE
+int dwrite(int dev, const char *buf, int size)
+{
+  int i, written;
+  //dev = 2;	// stderr
+  written = write(dev, buf, size);
+  if (written < 0)
+  {
+    printf("writing failed\n");
+    return written;
+  }
+  printf("W: ");
+  for (i = 0; i < written; i++)
+    printf("%02x ", (unsigned char)buf[i]);
+  putchar('\n');
+  if (written != size)
+  {
+    printf("L: ");
+    for (i = written; i < size; i++)
+      printf("%02x ", (unsigned char)buf[i]);
+    putchar('\n');
+  }
+  fflush(stdout);
+  return written;
+}
+#endif
+
+void tMpuPlayer::StartPlay(long IntClock, long LoopClock, int Continue)
+{
+  long ExtClock = PlayLoop->Int2ExtClock(IntClock);
+  char *play;
+  int playsize;
+
+  static char play1[] =
+  {
+    CMD+1, 0x34,    		/* timing byte always */
+    CMD+1, 0x8e,		/* conductor off */
+    CMD+1, 0x8c,		/* don't send measures while recording */
+    CMD+1, 0xe7, DAT+1, 60,	/* clock-to-host every 15'th tick (60/4) */
+    CMD+1, 0x95, 		/* send clock to host instead */
+    CMD+1, 0x87,  		/* pitch+controller enabled */
+    CMD+1, 0x98, CMD+1, 0x9a,
+    CMD+1, 0x9c, CMD+1, 0x9e,	/* channel-ref-tables off */
+    CMD+1, 0xec,
+    DAT+1, ACTIVE_TRACKS_MASK,	/* active tracks */
+    CMD+1, 0xb8,		/* clear play counters */
+    CMD+1, 0x90, 		/* real time affection off */
+    CMD+1, 0x2a  		/* start record/play */
+  };
+
+  static char play2[] =
+  {
+    CMD+1, 0x38,  		/* common to host */
+    CMD+1, 0x39,  		/* real time to host */
+    CMD+1, 0x34,    		/* timing byte always */
+    CMD+1, 0x8e,		/* conductor off */
+    CMD+1, 0x8c,		/* don't send measures while recording */
+    CMD+1, 0xe7, DAT+1, 60,	/* clock-to-host every 15'th tick (60/4) */
+    CMD+1, 0x95, 		/* send clock to host instead */
+    CMD+1, 0x87,  		/* pitch+controller enabled */
+    CMD+1, 0x98, CMD+1, 0x9a,
+    CMD+1, 0x9c, CMD+1, 0x9e,	/* channel-ref-tables off */
+    CMD+1, 0xec,
+    DAT+1, ACTIVE_TRACKS_MASK,	/* active tracks */
+    CMD+1, 0xb8,		/* clear play counters */
+    CMD+1, 0x90, 		/* real time affection off (yes!) */
+    CMD+1, 0x2a  		/* stand by record */
+  };
+
+  PlyBytes.Clear();
+
+  RecBytes.Clear();
+  RecBytes.Clock = ExtClock;
+
+  playclock = ExtClock;
+  clock_to_host_counter = 0;
+
+  ActiveTrack = 0;
+  for (int i = 0; i < ACTIVE_TRACKS; i++) {
+	TrackClock[i] = ExtClock;
+	TrackRunningStatus[i] = 0;
+  }
+
+  // Setup Timebase
+  char timebase[2];
+  timebase[0] = CMD+1;
+  switch (Song->TicksPerQuarter)
+  {
+    case  48: timebase[1] = 0xc2; break;
+    case  72: timebase[1] = 0xc3; break;
+    case  96: timebase[1] = 0xc4; break;
+    case 120: timebase[1] = 0xc5; break;
+    case 144: timebase[1] = 0xc6; break;
+    case 168: timebase[1] = 0xc7; break;
+    case 192: timebase[1] = 0xc8; break;
+    default : timebase[1] = 0xc5; break;
+  }
+  write_ack_mpu(timebase, 2);
+
+  OutOfBandEvents.Clear();
+  tPlayer::StartPlay(IntClock, LoopClock, Continue);
+
+  // Supress realtime messages to MIDI Out port?
+  if (!RealTimeOut) {
+  	char realtime[2];
+  	realtime[0] = CMD+1;
+	realtime[1] = 0x32;
+	write_ack_mpu( realtime, 2 );
+  }
+
+  // What is the clock source ?
+  char clocksource[2];
+  clocksource[0] = CMD+1;
+  switch (ClockSource) {
+	case CsInt:
+		clocksource[1] = 0x80;
+		play = play1;
+		playsize = sizeof( play1 );
+		break;
+	case CsFsk:
+		clocksource[1] = 0x81;
+		play = play1;
+		playsize = sizeof( play1 );
+		break;
+	case CsMidi:
+		clocksource[1] = 0x82;
+		play = play2;
+		playsize = sizeof( play2 );
+		break;
+	default:
+		clocksource[1] = 0x80;
+		play = play1;
+		playsize = sizeof( play1 );
+		break;
+  }
+  write_ack_mpu(clocksource, 2);
+
+  tPlayer::Notify();
+
+  // Start play
+  write_ack_mpu( play, playsize );
+
+}
+
+
+
+void tMpuPlayer::StopPlay()
+{
+  static const char stop = RES;
+  tPlayer::StopPlay();
+  // Reset mpu
+  write_ack_mpu( &stop, 1);
+  PlyBytes.Clear();
+  AllNotesOff();
+
+  // Get record buffer
+  GetRecordedData();
+  RecdBuffer.Keyoff2Length();
+}
+
+void tMpuPlayer::SetHardThru( int on )
+{
+
+  char midithru[2];
+  midithru[0] = CMD+1;
+  if (on)
+    midithru[1] = 0x89;
+  else
+    midithru[1] = 0x88;
+  write_ack_mpu( midithru, 2 );
+
+}
+
+int tMpuPlayer::OutEvent(tEvent *e)
+{
+  if (!PlyBytes.WriteFile(dev))
+    return 1;	// buffer full
+
+  int Stat = e->Stat;
+
+  switch (Stat)
+  {
+    case StatKeyOff:
+    case StatKeyOn:
+    case StatAftertouch:
+    case StatControl:
+    case StatProgram:
+    case StatMono:
+    case StatPitch:
+      {
+	tGetMidiBytes midi;
+	int i;
+	tChannelEvent *c;
+
+	e->Write(midi);
+	Stat = midi.Buffer[0]; // Status + Channel
+
+	OutBreak(e->Clock);
+
+	if ( (c = e->IsChannelEvent()) != 0 ) {
+		switch (c->Channel) {
+			case 0:
+			case 3:
+				ActiveTrack = 5;
+				break;
+			case 1:
+			case 4:
+				ActiveTrack = 4;
+				break;
+			case 2:
+			case 5:
+				ActiveTrack = 3;
+				break;
+			case 6:
+			case 10:
+			case 13:
+				ActiveTrack = 2;
+				break;
+			case 9:
+				ActiveTrack = 6;
+				break;
+			case 7:
+			case 11:
+			case 14:
+				ActiveTrack = 1;
+				break;
+			case 8:
+			case 12:
+			case 15:
+				ActiveTrack = 0;
+				break;
+			default:
+				ActiveTrack = 6;
+				break;
+		}
+	}
+	else {
+		// Not channel event => play on track #6
+		ActiveTrack = 6;
+	}
+
+	long Time = e->Clock - TrackClock[ActiveTrack];
+	assert(Time < 240);
+
+	if (Stat != TrackRunningStatus[ActiveTrack])
+	{
+	  PlyBytes.Put(TRK + midi.nBytes + 1 + 1);
+	  PlyBytes.Put(ActiveTrack);
+	  PlyBytes.Put(Time);
+	  PlyBytes.Put(Stat);
+	  TrackRunningStatus[ActiveTrack] = Stat;
+	}
+	else
+	{
+	  PlyBytes.Put(TRK + midi.nBytes + 1);
+	  PlyBytes.Put(ActiveTrack);
+	  PlyBytes.Put(Time);
+	}
+	for (i = 1; i < midi.nBytes; i++)
+	  PlyBytes.Put(midi.Buffer[i]);
+
+	TrackClock[ActiveTrack] = e->Clock;
+	return 0;
+      }
+
+    case StatSetTempo:
+      {
+        if (e->Clock > 0)
+          OutOfBandEvents.Put(e->Copy());
+        return 0;
+      }
+    default:	// Meterchange etc
+      return 0;
+      break;
+  }
+}
+
+
+void tMpuPlayer::OutBreak()
+{
+  // send a break to the driver starting at PlyBytes.Clock and ending at OutClock
+  if (!PlyBytes.WriteFile(dev))
+    return;
+
+  (void)OutBreak(OutClock);
+  PlyBytes.WriteFile(dev);
+}
+
+
+void tMpuPlayer::OutBreak(long BreakOver)
+{
+int OverFlow = 1;
+
+    while (OverFlow) {
+	OverFlow = 0;
+	for (int i = 0; i < ACTIVE_TRACKS; i++) {
+		if ( (BreakOver - TrackClock[i]) >= 240 ) {
+			PlyBytes.Put(TRK+1+1);
+			PlyBytes.Put( i );
+			PlyBytes.Put(0xf8);
+			TrackClock[i] += 240;
+			OverFlow = 1;
+		}
+	}
+    }
+}
+
+
+void tMpuPlayer::OutNow( tParam *r ) {
+	OutNow( &r->Msb );
+	OutNow( &r->Lsb );
+	OutNow( &r->Data );
+}
+
+
+void tMpuPlayer::OutNow(tEvent *e)
+{
+  // send event to driver immediately regardless of events remaining
+  // in the play-queue.
+
+  char buf[20];
+  int i, n = 0;
+  tGetMidiBytes midi;
+  if (e->Write(midi) == 0)
+  {
+    buf[n++] = CMD+1;
+    buf[n++] = 0xd7;
+    buf[n++] = DAT+midi.nBytes;
+    for (i = 0; i < midi.nBytes; i++)
+      buf[n++] = midi.Buffer[i];
+    write_noack_mpu(buf, n);
+  }
+
+  else	// special event
+  {
+    switch (e->Stat)
+    {
+      case StatSetTempo:
+	{
+	  char cmd[20];
+	  tSetTempo *s = (tSetTempo *)e;
+	  int bpm = s->GetBPM();
+	  cmd[0] = CMD+1;
+	  cmd[1] = 0xE0;
+	  cmd[2] = DAT+1;
+	  cmd[3] = (char)bpm;
+	  write_noack_mpu(cmd, 4);
+	}
+	break;
+      case StatSysEx:
+	{
+		char sysex[20];
+		n = 0;
+		tSysEx *s = (tSysEx *) e;
+    		sysex[n++] = CMD+1;
+		sysex[n++] = 0xdf;
+		sysex[n++] = DAT + s->Length + 1;
+		sysex[n++] = StatSysEx;
+		for (i = 0; i < s->Length; i++)
+			sysex[n++] = s->Data[i];
+		write_noack_mpu(sysex, n);
+	}
+      case StatSongPtr:
+	{
+		char common[20];
+		n = 0;
+		tSongPtr *s = (tSongPtr *) e;
+    		common[n++] = CMD+1;
+		common[n++] = 0xdf;
+		common[n++] = DAT + s->Length + 1;
+		common[n++] = StatSongPtr;
+		for (i = 0; i < s->Length; i++)
+			common[n++] = s->Data[i];
+		write_noack_mpu(common, n);
+        }
+	break;
+
+      default:	// ignore others
+        break;
+    }
+  }
+}
+
+
+void tMpuPlayer::FlushOutOfBand( long Clock )
+// try to send all out of band events up to Clock to device
+{
+  tEventIterator Iterator(&OutOfBandEvents);
+  tEvent *e = Iterator.Range(0, Clock);
+  while (e)
+  {
+    switch (e->Stat)
+    {
+      case StatSetTempo:
+        {
+          char cmd[20];
+          tSetTempo *s = (tSetTempo *)e;
+          int bpm = s->GetBPM();
+          cmd[0] = CMD+1;
+          cmd[1] = 0xE0;
+          cmd[2] = DAT+1;
+          cmd[3] = (char)bpm;
+          write_noack_mpu(cmd, 4);
+        }
+        break;
+      default:
+        break;
+    }
+    e->Kill();
+    e = Iterator.Next();
+  }
+
+  OutOfBandEvents.Cleanup(0);
+}
+
+
+long tMpuPlayer::GetRealTimeClock()
+{
+  static int receiving_song_ptr = 0;
+  static long d0, d1;
+  int c;
+  while ((c = RecBytes.Get(dev)) >= 0)
+  {
+    // The midinetd sends 0xfd to jazz every 15'th tick
+    if (c == 0xfd) {
+    // CLOCK_TO_HOST received
+      playclock += CLOCK_TO_HOST_TICKS;
+      clock_to_host_counter++;
+#ifdef SLOW_MACHINE
+      /* Update screen every 4 beats (120 ticks/beat) */
+      if ( (clock_to_host_counter % 32) == 0 )
+        TrackWin->NewPlayPosition(PlayLoop->Ext2IntClock(playclock));
+#else
+      /* Update screen every 8'th note (120 ticks/beat) */
+      if ( (clock_to_host_counter % 4) == 0 )
+        TrackWin->NewPlayPosition(PlayLoop->Ext2IntClock(playclock));
+#endif
+      FlushOutOfBand(playclock);
+    }
+    else if (c == 0xfa) {
+	// Start play received
+    }
+    else if (c == 0xfb) {
+	// Continue play received
+    }
+    else if (c == 0xfc) {
+	// Stop play received
+	AllNotesOff();
+	return( -1 );
+    }
+    else if ( (c == 0xf2) || (receiving_song_ptr) ) {
+	// Song pointer received
+	receiving_song_ptr++;
+
+	long ExtClock;
+
+	switch (receiving_song_ptr) {
+	    case 1:
+		break;
+	    case 2:
+		d0 = c;
+		break;
+	    case 3:
+		Midi->StopPlay();
+		d1 = c;
+		ExtClock = (d0 + (128 * d1)) * (Song->TicksPerQuarter / 4);
+		receiving_song_ptr = 0;
+		d0 = d1 = 0;
+		Midi->StartPlay( ExtClock, 0, 1 );
+		return( -1 );
+	    default:
+		receiving_song_ptr = 0;
+		d0 = d1 = 0;
+	}
+    }
+  }
+  return playclock;
+}
+
+
+
+long tMpuPlayer::GetRecordedData()
+{
+  int c, i;
+  unsigned char *recbuf = NULL;
+  int numbytes = 0;
+
+  numbytes = get_recbuf_mpu( &recbuf );
+  if (numbytes == 0) {
+	// No bytes in record buffer
+	return 0;
+  }
+
+  // Go through the record buffer and create events
+  i = 0;
+  while (i < numbytes)
+  {
+    c = recbuf[i++];
+    if (c == 0xf8)
+      RecBytes.Clock += 240;
+    else if (c < 0xf0)
+    {
+      // timing byte
+      RecBytes.Clock += c;
+      c = recbuf[i++];
+      if (c < 0xf0)  // Voice-Message
+      {
+        unsigned char c1, c2;
+        int Channel;
+        tEvent *e = 0;
+
+        if (c & 0x80)
+        {
+          RecBytes.RunningStatus = c;
+          c1 = recbuf[i++];
+	}
+	else
+	  c1 = c;
+
+	Channel = RecBytes.RunningStatus & 0x0f;
+	switch (RecBytes.RunningStatus & 0xf0)
+	{
+	  case StatKeyOff:
+	    (void)recbuf[i++];
+	    e = new tKeyOff(RecBytes.Clock, Channel, c1);
+	    break;
+
+	  case StatKeyOn:
+	    c2 = recbuf[i++];
+	    if (!c2)
+	      e = new tKeyOff(RecBytes.Clock, Channel, c1);
+	    else
+	      e = new tKeyOn(RecBytes.Clock, Channel, c1, c2);
+	    break;
+#if 0
+	  case StatAftertouch:
+	    c2 = recbuf[i++];
+	    e  = new tAftertouch(RecBytes.Clock, Channel, c1, c2);
+	    break;
+
+	  case StatMono:
+	    e  = new tMono(RecBytes.Clock, Channel, c1);
+	    break;
+#endif
+
+	  case StatControl:
+	    c2 = recbuf[i++];
+	    e  = new tControl(RecBytes.Clock, Channel, c1, c2);
+	    break;
+
+	  case StatProgram:
+	    e  = new tProgram(RecBytes.Clock, Channel, c1);
+	    break;
+
+	  case StatPitch:
+	    c2 = recbuf[i++];
+	    e  = new tPitch(RecBytes.Clock, Channel, c1, c2);
+	    break;
+
+	  default:
+	    printf("unrecognized MIDI Status %02x, %02x", (unsigned char)RecBytes.RunningStatus, c1);
+	    break;
+
+	}
+	if (e)
+	{
+	  e->Clock = PlayLoop->Ext2IntClock(e->Clock);
+	  RecdBuffer.Put(e);
+	}
+      }
+      else if (c == 0xfc) {
+	// Data end mark
+      }
+      else
+        printf("unrecognized Status after Timing Byte: %02x\n", c);
+    }
+    else
+      printf("unrecognized Status (no timing byte): %02x\n", c);
+  }
+  if (recbuf) free( recbuf );
+  return( numbytes );
+}
+
+#endif // DEV_MPU401
+
+
+// ****************************************************************
+//                     /dev/sequencer2
+// ****************************************************************
+
+#ifdef DEV_SEQUENCER2
+
+SEQ_DEFINEBUF (8192);
+
+int seqfd   = -1;
+int mididev = -1;
+
+void seqbuf_dump(void)
+{
+  if (_seqbufptr)
+  {
+    int size;
+    size = write (seqfd, _seqbuf, _seqbufptr);
+    if (size == -1 && errno == EAGAIN)
+    {
+      dprintf(("write /dev/sequencer: EAGAIN\n"));
+      return;
+    }
+
+    if (size < 0)
+    {
+      perror("write /dev/sequencer");
+      exit(-1);
+    }
+
+    _seqbufptr -= size;
+    if (_seqbufptr)
+    {
+      memmove(_seqbuf, _seqbuf + size, _seqbufptr);
+      dprintf(("write /dev/sequencer: queue full!\n"));
+    }
+  }
+}
+#define seqbuf_empty()	(_seqbufptr == 0)
+#define seqbuf_clear()  (_seqbufptr = 0)
+
+
+void seqbuf_flush_last_event()
+{
+  _seqbufptr -= 8;
+  if (ioctl(seqfd, SNDCTL_SEQ_OUTOFBAND, _seqbuf + _seqbufptr) < 0)
+    perror("ioctl flush_last");
+}
+
+// --------------------- voxware midi through ------------------------
+
+
+class tSeq2Through : public wxTimer
+{
+  public:
+    virtual void Notify();
+    tSeq2Through();
+    ~tSeq2Through();
+};
+
+tSeq2Through::tSeq2Through()
+{
+  int time_base = 120;
+  int tempo     = 120;
+  seqbuf_clear();
+  ioctl(seqfd, SNDCTL_SEQ_RESET, 0);
+  ioctl(seqfd, SNDCTL_TMR_TIMEBASE, &time_base);
+  ioctl(seqfd, SNDCTL_TMR_TEMPO, &tempo);
+  SEQ_START_TIMER();
+  // 16-th at 120 bpm = 31 ms / beat
+  Start(25);	// poll every 25 ms
+}
+
+
+tSeq2Through::~tSeq2Through()
+{
+  Stop();
+  SEQ_STOP_TIMER();
+  seqbuf_dump();
+}
+
+
+void tSeq2Through::Notify()
+{
+  unsigned char buf[128];
+  int size;
+  //SEQ_ECHO_BACK(0);
+  while ((size = read(seqfd, buf, sizeof(buf))) > 0)
+  {
+    int i = 0;
+    while (i < size)
+    {
+      if (buf[i] == EV_CHN_COMMON || buf[i] == EV_CHN_VOICE)
+      {
+        if (ioctl(seqfd, SNDCTL_SEQ_OUTOFBAND, &buf[i]) < 0)
+           perror("ioctl outofband");
+      }
+      i += 8;
+    }
+  }
+
+  if (_seqbufptr)
+    seqbuf_dump();
+}
+
+
+// ------------------------- tSeq2Player ---------------------
+
+
+tSeq2Player::tSeq2Player(tSong *song)
+  : tPlayer(song)
+{
+  recd_clock   = 0;
+  play_clock   = 0;
+  echo_clock   = 0;
+  start_clock  = 0;
+
+  through      = 0;
+
+  seqfd = open(SEQUENCER_DEVICE, O_RDWR | O_NDELAY);
+  if (seqfd < 0)
+  {
+    perror(SEQUENCER_DEVICE);
+    return;
+  }
+  // from .jazz
+  mididev = Seq2Device;
+
+  synth_info sinfo;
+  sinfo.device = mididev;
+  if (ioctl(seqfd, SNDCTL_SYNTH_INFO, &sinfo) < 0)
+      perror("sndctl_synth_info");
+
+  card_id = -1;
+  if (!strncmp( "MPU-401", sinfo.name, 7)) {
+      card_id = SNDCARD_MPU401;
+  }
+
+  if (SoftThru)
+    through = new tSeq2Through();
+}
+
+
+int tSeq2Player::Installed()
+{
+  return seqfd >= 0 && mididev >= 0;
+}
+
+
+tSeq2Player::~tSeq2Player()
+{
+  delete through;
+  if (seqfd > 0)
+    close(seqfd);
+  seqfd = -1;
+}
+
+
+void tSeq2Player::SetSoftThru( int on )
+{
+  SoftThru = on;
+  if (on)
+  {
+    if (!through)
+      through = new tSeq2Through();
+  }
+  else
+  {
+    if (through)
+      delete through;
+    through = 0;
+  }
+}
+
+int tSeq2Player::OutEvent(tEvent *e, int now)
+{
+  if (!now)
+    OutBreak(e->Clock);
+
+  int Stat = e->Stat;
+  switch (Stat)
+  {
+    case StatKeyOn:
+      {
+	tKeyOn *k = e->IsKeyOn();
+	SEQ_START_NOTE(mididev, k->Channel, k->Key, k->Veloc);
+	if (now) seqbuf_flush_last_event();
+      }
+      break;
+
+    case StatKeyOff:
+      {
+	tKeyOff *k = e->IsKeyOff();
+	SEQ_STOP_NOTE(mididev, k->Channel, k->Key, 0);
+	if (now) seqbuf_flush_last_event();
+      }
+      break;
+    case StatProgram:
+      {
+	tProgram *k = e->IsProgram();
+	SEQ_SET_PATCH(mididev, k->Channel, k->Program);
+	if (now) seqbuf_flush_last_event();
+      }
+      break;
+
+    case StatControl:
+      {
+	tControl *k = e->IsControl();
+	SEQ_CONTROL(mididev, k->Channel, k->Control, k->Value);
+	if (now) seqbuf_flush_last_event();
+      }
+      break;
+
+    case StatPitch:
+      {
+	tPitch *k = e->IsPitch();
+	SEQ_BENDER(mididev, k->Channel, k->Value + 8192);
+	if (now) seqbuf_flush_last_event();
+      }
+      break;
+
+    case StatSetTempo:
+      {
+        int bpm = e->IsSetTempo()->GetBPM();
+        if (now)
+        {
+	  if (ioctl(seqfd, SNDCTL_TMR_TEMPO, &bpm) < 0)
+	    perror("sndctl_tmr_tempo");
+	}
+	else
+	  SEQ_SET_TEMPO(bpm);
+      }
+      break;
+
+    case StatSysEx:
+      {
+        // todo
+	tSysEx *s = e->IsSysEx();
+	struct sysex_info *sysex = (struct sysex_info *)new char [sizeof(struct sysex_info) + s->Length + 1];
+
+	sysex->key = SYSEX_PATCH;
+	sysex->device_no = mididev;
+	sysex->len = s->Length + 1;
+	sysex->data[0] = 0xf0;
+	memcpy(sysex->data + 1, s->Data, s->Length);
+	SEQ_WRPATCH(sysex, sizeof(*sysex) + sysex->len - 1);
+
+        delete [] (char *)sysex;
+      }
+      break;
+
+    case StatTimeSignat:
+    case StatMono:
+    case StatAftertouch:
+    default:
+      break;
+  }
+
+  return 0;
+}
+
+
+void tSeq2Player::OutNow(tParam *r)
+{
+  OutNow(&r->Msb);
+  OutNow(&r->Lsb);
+  OutNow(&r->Data);
+}
+
+void tSeq2Player::OutBreak(long clock)
+{
+  if (play_clock < clock)
+  {
+    while (echo_clock + 48 < clock)
+    {
+      echo_clock += 48;
+      dprintf(("<< echo %ld\n", echo_clock - start_clock));
+      SEQ_WAIT_TIME(echo_clock - start_clock);
+      SEQ_ECHO_BACK(echo_clock - start_clock);
+    }
+    if (echo_clock < clock)
+    {
+      dprintf(("<< wait: %ld\n", clock - start_clock));
+      SEQ_WAIT_TIME(clock - start_clock);
+    }
+  }
+  play_clock = clock;
+}
+
+void tSeq2Player::OutBreak()
+{
+  OutBreak(OutClock);
+  seqbuf_dump();
+}
+
+
+void tSeq2Player::StartPlay(long Clock, long LoopClock, int Continue)
+{
+  char buf[512];
+
+  if (through)
+    delete through;
+  through = 0;
+  if (ioctl(seqfd, SNDCTL_SEQ_RESET, 0) < 0)
+    perror("ioctl reset");
+
+  if (card_id == SNDCARD_MPU401) {
+  	#if 0
+  	// its a voxware bug
+  	mpu_command_rec rec;
+	rec.cmd = 0x87;
+	rec.nr_args = 0;
+	rec.nr_returns = 0;
+	rec.data[0] = 0;
+	if (ioctl(seqfd, SNDCTL_MIDI_MPUCMD, &rec) < 0)
+	    perror("ioctl mpucmd");
+	#endif
+
+	int timer_mode;
+  	switch (ClockSource) {
+		case CsInt: 	timer_mode = TMR_INTERNAL; break;
+		case CsFsk: 	timer_mode = TMR_EXTERNAL | TMR_MODE_FSK; break;
+		case CsMidi: 	timer_mode = TMR_EXTERNAL | TMR_MODE_MIDI; break;
+		default: 	timer_mode = TMR_INTERNAL; break;
+  	}
+
+	if (ioctl(seqfd, SNDCTL_TMR_SOURCE, &timer_mode) < 0)
+	    perror("ioctl tmr_source");
+
+  }
+
+  seqbuf_clear();
+
+  // empty queue
+  while (read(seqfd, buf, sizeof(buf)) > 0)
+    ;
+
+  start_clock  = Clock;
+  echo_clock   = Clock;
+  play_clock   = Clock;
+  recd_clock   = Clock;
+
+  TrackWin->NewPlayPosition(PlayLoop->Ext2IntClock(Clock));
+
+  // send initial program changes, controller etc
+  SEQ_START_TIMER();
+  seqbuf_dump();
+  tPlayer::StartPlay(Clock, LoopClock, Continue);
+  seqbuf_dump();
+  ioctl(seqfd, SNDCTL_SEQ_SYNC);
+  SEQ_STOP_TIMER();
+  seqbuf_dump();
+
+  // setup timebase and default speed
+  int time_base = Song->TicksPerQuarter;
+  int def_speed = Song->GetTrack(0)->GetSpeed();
+  if (ioctl(seqfd, SNDCTL_TMR_TIMEBASE, &time_base) < 0)
+    perror("ioctl time_base");
+  if (ioctl(seqfd, SNDCTL_TMR_TEMPO, &def_speed) < 0)
+    perror("ioctl speed");
+
+  // start play
+  SEQ_START_TIMER();
+  tPlayer::Notify();
+  seqbuf_dump();
+}
+
+
+void tSeq2Player::StopPlay()
+{
+  seqbuf_clear();
+  SEQ_STOP_TIMER();
+  seqbuf_dump();
+  ioctl(seqfd, SNDCTL_SEQ_RESET, 0);
+
+  SEQ_START_TIMER();
+  tPlayer::StopPlay();
+  AllNotesOff();
+  SEQ_STOP_TIMER();
+  seqbuf_dump();
+  ioctl(seqfd, SNDCTL_SEQ_SYNC);
+  ioctl(seqfd, SNDCTL_SEQ_RESET, 0);
+
+  if (SoftThru)
+    through = new tSeq2Through();
+  TrackWin->NewPlayPosition(-1L);
+  RecdBuffer.Keyoff2Length();
+}
+
+
+void tSeq2Player::FlushToDevice()
+// try to send all events up to OutClock to device
+{
+  tEventIterator Iterator(&PlayBuffer);
+  tEvent *e = Iterator.Range(0, OutClock);
+  if (e) {
+    do {
+      OutEvent(e);
+      e->Kill();
+      e = Iterator.Next();
+    } while (e);
+
+    PlayBuffer.Cleanup(0);
+  }
+  OutBreak(OutClock);
+  seqbuf_dump();
+}
+
+
+long tSeq2Player::GetRealTimeClock()
+{
+  unsigned char buf[256];
+  int  size;
+  while ((size = read(seqfd, buf, sizeof(buf))) > 0)
+  {
+    int i = 0;
+    while (i < size)
+    {
+      tEvent *e = 0;
+      switch(buf[i])
+      {
+
+        case EV_TIMING:
+	  switch (buf[i+1]) {
+	    case TMR_WAIT_ABS:
+	    case TMR_ECHO:
+	      recd_clock   = *(unsigned long *)&buf[i+4] + start_clock;
+              dprintf((">> wait/echo %ld\n", recd_clock - start_clock));
+	      break;
+
+	    default:
+	      fprintf(stderr, "unknown EV_TIMING %02x\n", buf[i+1]);
+	      break;
+	  }
+	  i += 8;
+	  break;
+
+        case EV_CHN_COMMON:
+          {
+            uchar chn = buf[i+3];
+            uchar ctl = buf[i+4];
+            //uchar par = buf[i+5];
+            short val = *(short *)&buf[i+6];
+	    //printf("got: chn %d, ctl %d, val %d\n", chn, ctl, val);
+	    switch(buf[i+2]) {
+	      case MIDI_CTL_CHANGE:
+		e = new tControl(0, chn, ctl, val);
+		break;
+	      case MIDI_PGM_CHANGE:
+	        e = new tProgram(0, chn, ctl);
+		break;
+	      case MIDI_CHN_PRESSURE:
+		break;
+	      case MIDI_PITCH_BEND:
+	        e = new tPitch(0, chn, val - 8192);
+		break;
+	    }
+
+            // midi throu
+            if (SoftThru)
+              ioctl(seqfd, SNDCTL_SEQ_OUTOFBAND, &buf[i]);
+	  }
+          i += 8;
+          break;
+
+        case EV_CHN_VOICE:
+          {
+            uchar chn = buf[i+3];
+            uchar key = buf[i+4];
+            uchar vel = buf[i+5];
+	    switch(buf[i+2]) {
+	      case MIDI_NOTEOFF:
+		e = new tKeyOff(0, chn, key);
+		break;
+	      case MIDI_NOTEON:
+		if (vel == 0)
+		  e = new tKeyOff(0, chn, key);
+		else
+		  e = new tKeyOn(0, chn, key, vel);
+		break;
+	      case MIDI_KEY_PRESSURE:
+		break;
+	    }
+
+            // midi throu
+            if (SoftThru)
+              ioctl(seqfd, SNDCTL_SEQ_OUTOFBAND, &buf[i]);
+	  }
+	  i += 8;
+	  break;
+
+        default:
+          fprintf(stderr, "unknown sequencer status %02x ", buf[i]);
+          i += 4;
+          break;
+      }
+
+      if (e)
+      {
+	e->Clock = PlayLoop->Ext2IntClock(recd_clock);
+	RecdBuffer.Put(e);
+	e = 0;
+      }
+
+    }
+  }
+
+  TrackWin->NewPlayPosition(PlayLoop->Ext2IntClock(recd_clock/48 * 48));
+  return recd_clock;
+}
+
+#endif // DEV_SEQUENCER2
+
+

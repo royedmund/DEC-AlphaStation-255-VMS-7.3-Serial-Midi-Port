@@ -1,0 +1,24 @@
+/* XPM */
+static char *tb_tritone[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 3 1",
+"  c #c3c3c3",
+". c Cyan",
+"X c Gray0",
+/* pixels */
+"                ",
+"         .      ",
+"         ..     ",
+"XXXXXX   ..XX   ",
+"  XX     ....   ",
+"  XX   X XXXX.  ",
+"..XX...XXX.XX.. ",
+"..XX...XX..XX...",
+"..XX...XX..XX.. ",
+"  XX   XX..XX.  ",
+"  XX   XX..XX   ",
+"         ...    ",
+"         ..     ",
+"         .      ",
+"                "
+};

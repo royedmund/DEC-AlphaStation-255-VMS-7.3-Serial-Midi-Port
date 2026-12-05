@@ -1,0 +1,25 @@
+LIBRARY     jazzdll
+
+DESCRIPTION 'Low-level callback for MIDI Input'
+
+EXETYPE     WINDOWS
+
+STUB        'WINSTUB.EXE'
+
+CODE FIXED PRELOAD
+DATA FIXED PRELOAD SINGLE SHARED
+
+HEAPSIZE    2048
+
+EXPORTS     
+            WEP                         @1    RESIDENTNAME
+            midiIntInputHandler         @2    
+            midiMidiInputHandler        @3    
+            midiMtcInputHandler         @4    
+            midiIntTimerHandler         @5    
+            midiMidiTimerHandler        @6    
+            midiMtcTimerHandler         @7    
+            NewWinPlayerState		@8
+            DeleteWinPlayerState	@9
+            
+

@@ -1,0 +1,26 @@
+/* XPM */
+static char *tb_undo[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 5 1",
+"  c #c0c0c0",
+". c #800080",
+"X c #808000",
+"o c #808080",
+"O c #008000",
+/* pixels */
+"                ",
+"   .            ",
+"   ..XXXXXXXX   ",
+"   ...XXXXXXXX  ",
+"   ....o    XXX ",
+"   .....     OO ",
+"   ......    OO ",
+"             OO ",
+"             OO ",
+"             OO ",
+"            OOO ",
+"           OOO  ",
+"  OOOOOOOOOOO   ",
+"  OOOOOOOOOO    ",
+"                "
+};

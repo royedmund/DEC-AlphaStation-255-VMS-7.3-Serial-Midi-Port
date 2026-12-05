@@ -1,0 +1,24 @@
+/* XPM */
+static char *tb_piano[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 3 1",
+"  c #c3c3c3",
+". c Gray0",
+"X c White",
+/* pixels */
+"                ",
+"                ",
+"................",
+"X...XX...XX.XX..",
+"X...XX...XX.XX..",
+"X...XX...XX.XX..",
+"X...XX...XX.XX..",
+"X...XX...XX.XX..",
+"XX.XXXX.XXX.XXX.",
+"XX.XXXX.XXX.XXX.",
+"XX.XXXX.XXX.XXX.",
+"................",
+"                ",
+"                ",
+"                "
+};

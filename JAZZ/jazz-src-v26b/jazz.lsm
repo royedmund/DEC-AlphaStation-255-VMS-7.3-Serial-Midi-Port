@@ -1,0 +1,25 @@
+Begin3
+Title:          jazz - a midi sequencer for linux
+Version:        2.4
+Entered-date:   Tue Jun  4 20:53:37 MET 1996
+Description:    full size midi sequencer allowing record/play and many
+		edit functions as quantize, copy, transpose ..., multiple
+		undo; two main windows operating on whole tracks and
+		single events; graphic pitch editing, GS sound editing
+		functions and more ...
+Keywords:       midi,mpu401,driver,sequencer,sound,music,wxwin,tcp/ip
+Author:         andreas@avix.rhein-neckar.de (Andreas Voss)
+		Per.Sigmond@hia.no (Per Sigmond)
+Maintained-by:  
+Primary-site:   rokke.grm.hia.no /pub/midi/jazz
+			200k jazz-src-v24cps2.tar.gz
+		http://rokke.grm.hia.no/per/jazz.html
+Alternate-site: sunsite.unc.edu /pub/Linux/apps/sound
+Original-site:
+Platform:       - midicard supported by Hannu Savolainens /dev/sequencer2
+                - Roland GS compatible midi equipment recommended
+                - to compile, you need wxwin 1.63 or higher. wxwin is a
+                  platform independent GUI package, available via ftp at
+                  ftp.aiai.ed.ac.uk
+Copying-policy: GPL
+End

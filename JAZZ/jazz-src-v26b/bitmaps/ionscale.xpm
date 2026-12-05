@@ -1,0 +1,24 @@
+/* XPM */
+static char *tb_ionscale[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 3 1",
+"  c #c3c3c3",
+". c Red",
+"X c Blue",
+/* pixels */
+"             ...",
+"                ",
+"   XX    XXXX.  ",
+" XXXX   XX  XX  ",
+"   XX    ...XX  ",
+"   XX     XXX   ",
+"   XX  ...  XX  ",
+"   XX       XX  ",
+"   XX...    XX  ",
+"   XX   XX  XX  ",
+"   XX.   XXXX   ",
+"                ",
+" ...            ",
+"                ",
+"...             "
+};

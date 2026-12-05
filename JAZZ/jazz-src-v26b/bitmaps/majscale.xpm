@@ -1,0 +1,24 @@
+/* XPM */
+static char *tb_majscale[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 3 1",
+"  c #c3c3c3",
+". c Red",
+"X c Blue",
+/* pixels */
+"             ...",
+"        XX      ",
+"        XX ...  ",
+"        XX      ",
+"        XX..    ",
+"        XX      ",
+"       .XX      ",
+"        XX      ",
+"   XX...XX      ",
+"   XX   XX      ",
+"   XXX XXX      ",
+"    XXXXX       ",
+" ...            ",
+"                ",
+"..              "
+};

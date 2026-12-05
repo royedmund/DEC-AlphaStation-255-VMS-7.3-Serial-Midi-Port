@@ -1,0 +1,27 @@
+/* XPM */
+static char *tb_panic[] = {
+/* columns rows colors chars-per-pixel */
+"16 15 6 1",
+"  c #c0c0c0",
+". c Red",
+"X c Gray0",
+"o c Cyan",
+"O c Green",
+"+ c #008000",
+/* pixels */
+"  .   X   oo .  ",
+"  .. XX     ..  ",
+"   ..XX OO ..o  ",
+"    ..X   .. o  ",
+"   XX..+ ..  o  ",
+"XXXXXX..+.O  o  ",
+"XXXXXXX.. O  o  ",
+"XXXXXX....O  o  ",
+"XXXXX.. +..  o  ",
+"   X..X+  .. o  ",
+"   ..XX   O..o  ",
+"  .. XX OO  ..  ",
+" ..  XX     o.. ",
+"      X   oo  ..",
+"      X         "
+};

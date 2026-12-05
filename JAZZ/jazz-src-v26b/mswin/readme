@@ -1,0 +1,21 @@
+This is a version of JAZZ for MS-Windows 3.1. It was build with msvc 1.5 
+(or bcc 4.0) and wxwin 1.63. Please note that the jazz port to M$-Windows
+is still at experimental stage. If you find a reproducable bug that is
+not obvious please let us know.
+
+** Note 1: 
+     This version of the jazz driver is developed for Windows 3.1(1). You can
+     use it also on Win95, but do not expect stable performance on this
+     platform.
+
+** Note 2:
+     A 486DX-33 (minimum) is required for stable performance with this
+     program.
+
+You may want to change THUMBTRACK into THUMBPOSITION in wx_scrol.cpp to
+get faster response on slider moves in the mixer dialogs.
+
+
+     Andreas Voss <andreas@avix.rhein-neckar.de>
+     Per Sigmond <Per.Sigmond@hia.no>
+
