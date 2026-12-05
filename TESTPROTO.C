@@ -2,6 +2,9 @@
 #include <assert.h>
 #include <stdio.h>
 #include "MIDIPROT.H"
+#ifdef __VMS
+#include <ssdef.h>
+#endif
 int main(void)
 {
     unsigned char p[131],d[128],s[14]={'M','T','h','d',0,0,0,6,0,0,0,1,0,96};
@@ -35,5 +38,10 @@ int main(void)
     assert(large[0]==0x42&&!memcmp(large+1,payload,sizeof payload));
     assert((((unsigned int)large[1025]<<8)|large[1026])==0xb76f);
     puts("MIDI protocol tests passed");
+    /* Native VMS success is odd; portable host success is zero. */
+#ifdef __VMS
+    return SS$_NORMAL;
+#else
     return 0;
+#endif
 }

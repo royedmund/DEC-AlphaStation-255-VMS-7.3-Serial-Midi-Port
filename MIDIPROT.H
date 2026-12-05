@@ -1,6 +1,7 @@
 /* MIDIPROT.H - portable ANSI C89 wire encoding shared by VAX/Alpha host
  * and platform-independent regression tests. No VMS or C99 dependencies.
- * Protocol source: Workstation MIDI firmware upload.hpp, commit 6779b30.
+ * Protocol source: dedicated FIRMWARE/SRC/upload.hpp in this repo.
+ * A5 selects 128-byte blocks; A6 selects 1024. Both use the same CRC.
  * Byte order is explicit: length LE32, CRC BE16, SMF header BE.
  */
 #ifndef MIDIPROT_H
@@ -10,6 +11,8 @@
 #define MIDI_BLOCK 128
 #define MIDI_FAST_BLOCK 1024
 #define MIDI_FAST_START 0xa6
+/* Two four-bit steps per byte, CRC-16/CCITT-FALSE, init FFFF.
+ * A tiny lookup table replaces eight shifts/branches per byte. */
 static unsigned short midi_crc16(const unsigned char *p, unsigned int n)
 {
     static const unsigned short table[16]={0x0000,0x1021,0x2042,0x3063,
@@ -29,6 +32,7 @@ static void midi_append_crc(unsigned char *p,unsigned int n)
     p[n]=(unsigned char)(c>>8);
     p[n+1]=(unsigned char)c;
 }
+/* Four little-endian size bytes, followed by the big-endian CRC. */
 static void midi_header(unsigned char *p,unsigned long size)
 {
     p[0]=(unsigned char)size;
@@ -37,6 +41,7 @@ static void midi_header(unsigned char *p,unsigned long size)
     p[3]=(unsigned char)(size>>24);
     midi_append_crc(p,4);
 }
+/* Frame marker 42h is outside the CRC; only data bytes are covered. */
 static void midi_block(unsigned char *p,const unsigned char *data,unsigned int n)
 {
     p[0]=0x42;

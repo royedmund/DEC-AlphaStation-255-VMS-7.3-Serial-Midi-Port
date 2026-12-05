@@ -4,11 +4,11 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 
 ## Project direction — 6 December 2026
 
-The AlphaStation 255 is our primary retro MIDI workstation platform: native OpenVMS C, DECwindows graphics, future GM1 recording, multitrack sequencing, editing and composition. The TRS-80 Model III retains its existing MIDI players, workstation experiments and real-time gaming/Star Siege role. Both use the existing universal Pico 2 architecture.
+The AlphaStation 255 is our primary retro MIDI workstation platform: native OpenVMS C, DECwindows graphics, future GM1 recording, multitrack sequencing, editing and composition. The TRS-80 Model III retains its existing MIDI players, workstation experiments and real-time gaming/Star Siege role. The AlphaStation has its own dedicated Pico 2 and independently maintained firmware; the TRS-80 uses a different physical Pico 2 and separate firmware.
 
 - [WORKSTATION.md](WORKSTATION.md): development roadmap, platform responsibilities and deferred PCI USB/native VMS MIDI driver research.
 - [COMMISSIONING.md](COMMISSIONING.md): first hardware session, native build commands, serial baseline, high-speed test matrix and visualizer validation.
-- [Successful firmware CI](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47525898343): portable protocol tests and all four experimental baud builds passed; native VMS compile and physical tests outstanding.
+- [Successful firmware CI](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47530570671): portable protocol/firmware regression tests and all four dedicated experimental baud builds passed; native VMS compile and physical tests outstanding.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ MAX3232 (3.3 V) <-> Pico 2 UART1 GP4/GP5
 Roland SC-55
 ```
 
-No changes to upstream Pico firmware or TRS-80 projects; a local build-time baud allowlist extension enables experimental faster variants. The Pico owns SMF parsing, tempo, scheduling and MIDI output. Do not connect DB9 RS-232 directly to GPIO or a MIDI DIN socket. Verify the existing cable's TX/RX/GND and crossover against the AlphaStation DTE pinout.
+The dedicated firmware source is maintained in [FIRMWARE/SRC](FIRMWARE/SRC). It was initially imported from the historical universal firmware but builds independently; no checkout of the TRS-80 repository is required. The Pico owns SMF parsing, tempo, scheduling and MIDI output. Do not connect DB9 RS-232 directly to GPIO or a MIDI DIN socket. Verify the existing cable's TX/RX/GND and crossover against the AlphaStation DTE pinout.
 
 ### Development architecture — V7.3 now, V8.3 optional future
 
@@ -41,13 +41,12 @@ flowchart TD
     A --> B
     subgraph SERIAL["PRIMARY TRANSPORT — RS-232 / Pico 2"]
         F["COM1 / verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
-        G["MAX3232 / universal Pico 2 firmware"]
+        G["MAX3232 / dedicated AlphaStation Pico 2 firmware"]
         H["USB-MIDI adapter / DIN MIDI"]
         F <--> G <--> H
     end
     E <--> F
     H <--> S["Roland SC-55 / GM1<br/>GAIA SH-01 controller for future input"]
-    T["TRS-80 Model III / LDOS<br/>MIDIPLAY and Star Siege gaming"] <-->|"19200 baud; matching firmware build"| G
     subgraph LATER["OPTIONAL LONG-TERM RESEARCH — OpenVMS Alpha V8.3"]
         I["Back up V7.3 and verify upgrade prerequisites"]
         J["Upgrade via V7.3-2 to V8.3"]
@@ -63,13 +62,13 @@ flowchart TD
     classDef serial fill:#e1f0e8,stroke:#39745a,color:#163e2d
     classDef future fill:#f7eddc,stroke:#a47b3f,color:#62461c,stroke-dasharray: 5 3
     class A,B,C,D,E current
-    class F,G,H,S,T serial
+    class F,G,H,S serial
     class I,J,K,L,M,N future
 ```
 
 **Current development:** OpenVMS Alpha V7.3 and native DEC C. Begin with the existing RS-232/Pico 2 interface and validate MIDIPLAY and MIDIVIS on the actual AlphaStation. Develop the integrated workstation on V7.3 without waiting for a USB upgrade. Recording, editing and the common transport abstraction are planned, not yet implemented on VMS.
 
-**Optional long-term goal:** after the V7.3 workstation is stable, investigate an upgrade to V8.3 and native PCI USB MIDI. Dashed links denote optional, unvalidated future work; the RS-232/Pico 2 path remains available. PCI controller compatibility and USB stack operation on the AlphaStation 255 under V8.3 remain unverified. The TRS-80 continues to use the same firmware architecture at its own matching baud rate; the diagram does not imply simultaneous access to one Pico.
+**Optional long-term goal:** after the V7.3 workstation is stable, investigate an upgrade to V8.3 and native PCI USB MIDI. Dashed links denote optional, unvalidated future work; the RS-232/Pico 2 path remains available. PCI controller compatibility and USB stack operation on the AlphaStation 255 under V8.3 remain unverified. The TRS-80 is an independent project with its own Pico 2; the AlphaStation device is never shared.
 
 The long-term USB research target is OpenVMS Alpha V8.3, not the current V7.3 installation. HP's V8.3 new-features documentation describes a generic USB driver with a $QIO API; however, the V8.3 Alpha software product description (SPD 82.35.14) limits officially supported USB hardware to the AlphaServer ES47, ES80 and GS1280, at low/full speed. The AlphaStation 255 is listed as an OS-supported model but not as a supported USB platform. PCI card and stack operation on this workstation therefore remain experimental.
 
@@ -94,10 +93,16 @@ Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no f
 
 ## Build and run
 
+`@BUILD` builds both native C applications and runs TESTPROTO; `@BUILD PLAYER` builds the CLI only if DECwindows headers are not available. The original Jazz and Rosegarden kits will be built and tested unchanged before any Pico integration. Standalone MIDIPLAY and MIDIVIS remain maintained in this repository.
+
 ```
 $ @BUILD
 $ MIDIPLAY :== $SYS$DISK:[]MIDIPLAY.EXE
+$ MIDIPLAY --TEST
+$ MIDIPLAY --CHECK "CANYON.MID"
 $ MIDIPLAY "CANYON.MID" TTB0:
+$! After baseline validation on the new firmware:
+$ MIDIPLAY --FAST "CANYON.MID"
 $! TTB0: is the default, so the device argument may be omitted.
 $ MIDIPLAY "CANYON.MID"
 ```
@@ -106,17 +111,19 @@ Transfer MIDI files in binary mode, preserving exact byte length and use a suita
 
 ## High-speed firmware (experimental)
 
-The physical AlphaStation serial hardware supports up to 115200 baud (User Information EK-VLLXA-UI-B01, Appendix B, p. B-5); actual V7.3 driver support and signal integrity need real testing. Keep the known-working 19200 TRS-80 UF2 backed up. The native USB universal firmware is fetched at exact commit `6779b30ee947b61c3238c7cd1d9640c177464752`. Only its CMake baud allowlist is changed in a disposable checkout. No upstream changes, no changes to its scheduler or wire protocol. Reflash the matching speed when switching hosts. Higher serial speeds do not accelerate DIN MIDI or change song tempo.
+The physical AlphaStation serial hardware supports up to 115200 baud (User Information EK-VLLXA-UI-B01, Appendix B, p. B-5); actual V7.3 driver support and signal integrity need real testing. The dedicated Alpha firmware is maintained locally in FIRMWARE/SRC, originally derived from historical commit `6779b30ee947b61c3238c7cd1d9640c177464752`. It adds explicit A6 1 KiB upload, nibble CRC, bounded bulk processing and faster telemetry pacing. A5 128-byte mode remains the initial baseline. Select a matching VMS port speed. Keep a known-good Alpha firmware backup. Higher serial speeds do not accelerate DIN MIDI or change song tempo.
 
 Windows PowerShell, existing Pico SDK 2.3.0 installation:
 ```powershell
 .\FIRMWARE\BUILD-PICO.ps1 -Baud 115200 -Clean
 ```
-Output: `FIRMWARE/build-115200/PICOOTGV-115200.uf2`; script prints SHA256. [GitHub Actions](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions) builds 19200/38400/57600/115200 variants with SHA256 and upstream revision. A build is not hardware validation.
+Output: `FIRMWARE/build-115200/PICO-VMS-115200.uf2`; script prints SHA256. [GitHub Actions](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions) builds 19200/38400/57600/115200 variants with SHA256 and upstream revision. A build is not hardware validation.
 
 With 8N1 and 128-byte blocks, theoretical payload ceiling excluding ACK turnaround is baud/10 * 128/131: ~1876 B/s at 19200, 3752 at 38400, 5627 at 57600 and 11255 at 115200. First establish baseline at 19200, then use the same SMF at each higher speed. Record throughput, retries, Pico UART faults, completion, repeated cold boots. Do not promote an unvalidated UF2.
 
 ## DEC C implementation
+
+Both executables use the same preposted QIO receive, CRC, upload, SMF preflight and status-control code. `--CHECK` reports format, tracks, PPQN, file length and CRC without opening the serial port or X display; it checks chunk boundaries, not every event. The Pico validates the full event stream. `--FAST` selects A6/1024 explicitly; default A5/128. Never auto-retry after ambiguous I/O. The build explicitly uses /FLOAT=G_FLOAT so the single-precision LIB$WAIT argument is VAX F-floating. See [native build notes](NATIVE-BUILD.md).
 
 - MIDIPLAY.C: native QIO transport, binary RMS file access, DCL foreign command, CRC-retry state machine, progress, approximate elapsed-wall-time upload rate and playback heartbeat.
 - MIDIPROT.H: ANSI C89, explicit endian packing, CRC and SMF preflight; full parsing stays on Pico.
@@ -132,11 +139,13 @@ This is OpenVMS Alpha V7.3, not VAX machine code. Source uses VAX-era C89 and co
 $ @BUILD VISUAL
 $ MIDIVIS :== $SYS$DISK:[]MIDIVIS.EXE
 $ MIDIVIS "CANYON.MID"
+$! Optional 1 KiB upload on matching new firmware:
+$ MIDIVIS --FAST "CANYON.MID"
 ```
 
 Requires DECwindows Motif programming headers, a working X display and DECW$XLIBSHR. Use a graphics session or a correctly configured SET DISPLAY. On systems without DECwindows use MIDIPLAY.EXE.
 
-MIDIVIS shares the file upload implementation with MIDIPLAY. Before upload it checks idle 70h -> 70h; if unavailable, use ordinary MIDIPLAY. During playback 71h requests a 17-byte response: status + 16 pitch-range velocities (0..127); no unsolicited bytes. Each band covers eight MIDI pitches; percussion channel 10 excluded. This is MIDI activity, not PCM audio amplitude or a spectrum analyser. Pico pacing is 1.5 ms/byte in this mode even at higher baud, so query at roughly 15 Hz and interpolate toward targets at ~30 FPS. Status in each response is also the heartbeat. Frame rates are targets, not measured.
+MIDIVIS shares the file upload implementation with MIDIPLAY. Before upload it checks idle 70h -> 70h; if unavailable, use ordinary MIDIPLAY. During playback 71h requests a 17-byte response: status + 16 pitch-range velocities (0..127); no unsolicited bytes. Each band covers eight MIDI pitches; percussion channel 10 excluded. This is MIDI activity, not PCM audio amplitude or a spectrum analyser. Pico pacing is 1.5 ms/byte at 19200 and below, approximately two serial character times at higher baud, so query at roughly 15 Hz and interpolate toward targets at ~30 FPS. Status in each response is also the heartbeat. Frame rates are targets, not measured.
 
 Asynchronous SYS$QIO preposts a complete read; its AST only publishes a flag. Foreground validates the IOSB and full frame, updates visual state and queues the next request. Exactly one outstanding response. Static IOSB/buffer lifetime extends through cancellation; no Xlib, stdio or heap calls from AST. This differs from continuously re-queuing raw MIDI because the Pico is a request/reply device, not a raw MIDI stream. A reply timeout aborts safely; no speculative cancellation after an ambiguous frame.
 
@@ -146,9 +155,9 @@ Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resiz
 
 115200 8N1 target (57600, 38400, 19200 or 9600 matching builds also possible); no RTS/CTS or XON/XOFF. All values below hexadecimal.
 
-- A5 -> 06 handshake.
+- A5 -> 06 handshake (128-byte blocks); A6 -> 06 selects 1024-byte blocks explicitly.
 - Four-byte little-endian file size, then big-endian CRC16 of size bytes -> 06.
-- 42 + up to 128 file bytes + big-endian CRC16 of data only -> 06. Last block has implicit length. Retry only explicit 16 CRC rejection, never retry an ambiguous lost ACK.
+- 42 + up to the selected block size of file bytes + big-endian CRC16 of data only -> 06. Last block has implicit length. Retry only explicit 16 CRC rejection, never retry an ambiguous lost ACK.
 - 50 -> 10 playing. Poll 3F roughly every 0.25 seconds to maintain the three-second firmware watchdog.
 - 11 completed; 12 cancelled; 15 fault; 17 timeout. 18 cancels at a known command boundary. Never send cancel into a partially transmitted frame.
 - CRC16/CCITT-FALSE: polynomial 1021, initial FFFF, no reflection or final XOR. Check vector 123456789 -> 29B1.

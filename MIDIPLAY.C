@@ -1,6 +1,12 @@
 /* MIDIPLAY V0.3 - DEC C / OpenVMS Alpha V7.3.
- * Host port of the TRS-80 stop-and-wait SMF uploader.
+ * Standalone player for the dedicated AlphaStation Pico 2 firmware.
+ * A single source builds the CLI player or (VISUAL defined) MIDIVIS.
+ * The host loads an SMF byte-for-byte and transfers it; the Pico owns
+ * tempo, event scheduling and USB MIDI. No MIDI timing occurs in VMS.
  * Configure and allocate a dedicated physical terminal before use.
+ * Usage: MIDIPLAY [--FAST] file.mid [TTB0:|TTA0:]
+ *        MIDIPLAY --CHECK file.mid  (no device or display access)
+ *        MIDIPLAY --TEST            (CRC self-test only)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,16 +32,22 @@
 #define DONE 0x11
 #define CANCELLED 0x12
 #define OK(s) ((s) & 1)
+/* One extra byte detects an oversized input without a second file read. */
 static unsigned char filedata[CAP+1];
 static unsigned short chan;
 static unsigned int reply_ef;
 static int fast_mode;
 static volatile sig_atomic_t interrupted;
+/* Terminal driver IOSB: four 16-bit words; read count is the offset
+ * to the terminator, equal to the requested size with no terminators.
+ * See the V7.3 I/O User's Reference, chapter on the terminal driver. */
 typedef struct {
     unsigned short status, count, detail1, detail2;
 } IOSB;
 static unsigned int no_terminators[2] = {0,0};
 
+/* Never send serial data from a signal handler: it could land in a
+ * partially transmitted data block. Observe the flag at frame boundaries. */
 static void on_interrupt(int sig)
 {
     (void)sig;
@@ -91,6 +103,7 @@ static int exchange(unsigned char *p, unsigned int n)
     if(b.count!=1){fputs("Missing reply byte\n",stderr);return -1;}
     return r;
 }
+/* Commands are one-byte frames using the same checked exchange. */
 static int command(unsigned char c)
 {
     return exchange(&c,1);
@@ -123,6 +136,8 @@ static int play(unsigned long size)
     time_t started, finished;
     unsigned long retries=0;
 
+    /* Explicit A5 or A6 selection: an old firmware may ignore A6.
+     * Do not silently fall back after an ambiguous timeout. */
     started=time(NULL);
     if (interrupted) return -1;
     printf("Upload mode: %u-byte blocks\n",block_size);
@@ -130,6 +145,8 @@ static int play(unsigned long size)
     midi_header(header,size);
     if (expect("header",exchange(header,6),ACK)<0) return -1;
 
+    /* The final block has implicit length, with CRC over payload only.
+     * No second block is sent until the current ACK has arrived. */
     for (pos=0; pos<size; pos+=n) {
         if (interrupted) { cancel_session(); return -1; }
         n=(unsigned int)((size-pos>block_size)?block_size:size-pos);
@@ -157,6 +174,8 @@ static int play(unsigned long size)
     if (started!=(time_t)-1 && finished>started)
         printf("Approximate throughput: %.0f bytes/sec\n",
                (double)size/difftime(finished,started));
+    /* PLAY starts the Pico's own clock. The host only monitors status.
+     * Periodic queries also keep its three-second watchdog alive. */
     r=command(0x50);
     if (r!=PLAYING && r!=DONE) return expect("play",r,PLAYING);
     puts("Playing - Ctrl-C requests stop (subject to VMS signal handling).");
@@ -209,11 +228,13 @@ int main(int argc, char **argv)
     if (argc==2 && (strcmp(argv[1],"--TEST")==0 ||
                     strcmp(argv[1],"--test")==0))
         return selftest()?SS$_NORMAL:SS$_ABORT;
+    /* Parse optional transport mode before file/device selection. */
     if(argc>1 && (!strcmp(argv[1],"--FAST")||!strcmp(argv[1],"--fast"))){
         fast_mode=1;--argc;++argv;
     }
     if(argc==3 && (!strcmp(argv[1],"--CHECK")||!strcmp(argv[1],"--check")))check_only=1;
-    if (argc<2 || argc>3) {
+    if (argc<2 || argc>3 || (!check_only &&
+        (!strcmp(argv[1],"--CHECK") || !strcmp(argv[1],"--check")))) {
         fputs("Usage: MIDIPLAY [--FAST] file.mid [TTB0:|TTA0:]\n"
               "       MIDIPLAY --TEST\n"
               "       MIDIPLAY --CHECK file.mid\n",stderr);
@@ -261,6 +282,8 @@ int main(int argc, char **argv)
     if(!OK(s)){io_error("LIB$GET_EF",s);sys$dassgn(chan);return SS$_ABORT;}
     signal(SIGINT,on_interrupt);
 #ifdef VISUAL
+    /* Capability probe before starting upload; do not send 71h to an
+     * unverified firmware. Xlib remains on the foreground thread. */
     if (!visual_open()) result=-1;
     else if (expect("pitch telemetry capability",command(0x70),0x70)<0)
         result=-1;
@@ -269,6 +292,7 @@ int main(int argc, char **argv)
 #else
     result=play((unsigned long)size);
 #endif
+    /* All exchanges have completed or been cancelled and drained here. */
     lib$free_ef(&reply_ef);
     s=sys$dassgn(chan);
     if (!OK(s)) { io_error("SYS$DASSGN",s); result=-1; }

@@ -18,6 +18,8 @@
 #define OK(s) ((s)&1)
 #define N 16
 typedef struct { unsigned short status,count,a,b; } IOSB;
+/* Display resources belong exclusively to the foreground render loop.
+ * The server-side Pixmap is the back buffer; win is the front buffer. */
 static Display *dpy;
 static Window win;
 static Pixmap back;
@@ -25,6 +27,8 @@ static GC gc;
 static Atom wm_delete;
 static int screen,w=800,h=440,closed,mode;
 static unsigned long bg,fg,palette[N];
+/* Latest MIDI pitch-band velocity, eased display level, and peak hold.
+ * These are MIDI activity estimates, never sampled audio amplitude. */
 static double level[N],target[N],peak[N],phase;
 static volatile sig_atomic_t ready;
 static unsigned char response[17];
@@ -33,6 +37,8 @@ static unsigned int ef,term[2]={0,0};
 static unsigned short serial;
 static int pending;
 
+/* AST may interrupt ordinary code. Publish only a completion flag;
+ * IOSB and response remain static until foreground consumes them. */
 static void rx_ast(unsigned long arg)
 {
     (void)arg;
@@ -47,6 +53,8 @@ static int send(unsigned char b)
                &b,1,0,0,0,0);
     return OK(s)&&OK(tx.status)&&tx.count==1;
 }
+/* Post a 17-byte read before writing 71h. A second request is forbidden
+ * until all bytes arrive; a partial frame must never be interpreted. */
 static int request(void)
 {
     unsigned int s;
@@ -58,10 +66,11 @@ static int request(void)
     pending=1;
     return send(0x71);
 }
+/* Replace back buffer only after the new server resource is created. */
 static void resize(int width,int height)
 {
     Pixmap p;
-    if(width<1||height<1) return;
+    if(!win||width<1||height<1) return;
     p=XCreatePixmap(dpy,win,(unsigned)width,(unsigned)height,
                     (unsigned)DefaultDepth(dpy,screen));
     if(!p) return;
@@ -103,6 +112,8 @@ void visual_close(void)
     if(win) XDestroyWindow(dpy,win);
     XCloseDisplay(dpy);dpy=NULL;back=0;win=0;gc=0;
 }
+/* Bound event processing so a resize/key event storm cannot starve the
+ * serial heartbeat indefinitely. Do not block in XNextEvent. */
 static void events(void)
 {
     XEvent e;
@@ -120,10 +131,12 @@ static void events(void)
         }
     }
 }
+/* Draw an entire frame into the Pixmap, then perform one XCopyArea.
+ * Easing and peak decay are visual-only: no impact on MIDI scheduling. */
 static void draw(void)
 {
     int i,j,x,y,bw,base,available,bar,ph;
-    double a,r,cx,cy;
+    double a,r,cx,cy,ca,sa;
     XPoint points[N+1];
     const char *title="MIDIVIS   GM1 pitch activity (not audio amplitude)";
     const char *keys="1 Bars   2 Radial vectors   Q / Esc Stop";
@@ -151,14 +164,16 @@ static void draw(void)
     }else if(w>100&&h>100){
         cx=w/2.0;cy=h/2.0;available=(w<h?w:h)/2-40;
         for(i=0;i<N;++i){
-            a=phase+i*6.2831853/N;r=available*(0.22+0.76*level[i]);
-            x=(int)(cx+r*cos(a));y=(int)(cy+r*sin(a));
+            /* Reuse sin/cos for all dots on the same radial vector. */
+            a=phase+i*6.2831853/N;ca=cos(a);sa=sin(a);
+            r=available*(0.22+0.76*level[i]);
+            x=(int)(cx+r*ca);y=(int)(cy+r*sa);
             points[i].x=(short)x;points[i].y=(short)y;
             XSetForeground(dpy,gc,palette[i]);
             XDrawLine(dpy,back,gc,(int)cx,(int)cy,x,y);
             for(j=1;j<=3;++j){
                 r=available*(0.22+0.76*peak[i])*j/3.0;
-                x=(int)(cx+r*cos(a));y=(int)(cy+r*sin(a));
+                x=(int)(cx+r*ca);y=(int)(cy+r*sa);
                 XFillArc(dpy,back,gc,x-2,y-2,4,4,0,360*64);
             }
         }
@@ -171,7 +186,8 @@ static void draw(void)
 /* Return 0 on normal completion, 1 when user asks to stop at a known
  * frame boundary, -1 on ambiguous failure (caller must not send cancel).
  * Poll every other frame, about 15 Hz; rendering aims at ~30 FPS.
- * Firmware paces 17 reply bytes 1.5 ms apart even at higher baud.
+ * Firmware retains 1.5 ms spacing at 19200 and below; the dedicated
+ * VMS build uses about two character times at faster baud rates.
  */
 int visual_run(unsigned short channel,volatile sig_atomic_t *stop)
 {
@@ -184,8 +200,15 @@ int visual_run(unsigned short channel,volatile sig_atomic_t *stop)
     while(status==0x10){
         events();
         if(pending&&ready){
+            /* Synchronise even after AST notification, then validate both
+             * service and device status before exposing the new snapshot. */
+            s=sys$synch(ef,&rx);
             pending=0;
-            if(!OK(rx.status)||rx.count!=sizeof response)goto finish;
+            if(!OK(s)||!OK(rx.status)||rx.count!=sizeof response){
+                fprintf(stderr,"MIDIVIS telemetry: service %08X IOSB %04X count %u\n",
+                        s,(unsigned)rx.status,(unsigned)rx.count);
+                goto finish;
+            }
             status=response[0];
             for(i=0;i<N;++i){
                 if(response[i+1]>127)goto finish;
@@ -204,6 +227,7 @@ int visual_run(unsigned short channel,volatile sig_atomic_t *stop)
         if(!OK(s))goto finish;
     }
     if(status==0x11)result=0;
+    else if(status!=0x10)fprintf(stderr,"MIDIVIS: Pico status %02X\n",status);
 finish:
     if(pending){
         /* Never free an event flag or reuse an IOSB while QIO is pending.

@@ -81,6 +81,8 @@ static bool recordClosing=false;
 static Smf smf;
 static SmfTime timeline;
 static Smf::Event ev;
+// IRQ-fed 8 KiB power-of-two ring absorbs incoming bursts. A full ring
+// or UART error latches lost; never overwrite unread data silently.
 static constexpr unsigned N=8192,M=N-1;
 static uint8_t rx[N];
 static volatile unsigned head=0,tail=0;
@@ -638,6 +640,8 @@ static void hostByte(uint8_t b){
   if(b==0x5c){reply(6);return;}
   if(b==0x3f){reply(status);return;}
   if(b==0x18){reply(0x12);return;}
+  // A6 explicitly selects the larger Alpha upload blocks. Identical
+  // readiness gate for both modes; no new session during cleanup.
   if(b==0xa5||b==0xa6){++handshakes;
    if(!ready()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);printf("UART1 A5 -> 15 (USB not ready)\n");return;}
    scoreEditor.discard();recorder.invalidate();
@@ -688,6 +692,8 @@ int main(){
    }
   }
   if(lost){++uartFaults;uint32_t i=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(i);printf("UART1 RX error/overrun; count=%lu\n",(unsigned long)uartFaults);stop(0x15);}
+  // During bulk upload, spend more of each pass consuming serial data.
+  // During playback retain the smaller budget so USB scheduling wins.
   const unsigned budget=(!playing&&upload.phase==Upload::Data)?128:32;
   for(unsigned i=0;i<budget;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
   now=time_us_64();

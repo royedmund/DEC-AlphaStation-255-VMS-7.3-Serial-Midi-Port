@@ -6,12 +6,14 @@ Decision recorded 6 December 2026: the AlphaStation 255 is the primary retro MID
 
 - OpenVMS Alpha V7.3, native Digital/DEC C, conservative C89 style; use native RMS, system services and DECwindows Xlib/Motif.
 - Roland SC-55 is the GM1 reference sound module; GAIA SH-01 is an initial external MIDI keyboard/controller. Keep playback and recording independent of controller brand.
-- Keep the existing Pico 2 native USB MIDI host as the first hardware transport. Preserve the shared protocol, known-working firmware and 19200 TRS-80 builds. Alpha high-speed variants are experimental until verified; baud must match at both ends.
+- Use the dedicated AlphaStation Pico 2 native USB MIDI host as the first hardware transport. Maintain its firmware in this repository; preserve the independent TRS-80 project and hardware. Alpha high-speed variants are experimental until verified; baud must match at both ends.
 - Keep musical scheduling on Pico initially. Alpha owns the user interface, composition, storage, editing and visualisation. Current 256 KiB Pico upload arena remains the per-file limit, even when Alpha has more RAM.
 - Do not introduce native USB dependencies into the initial workstation. Separate transport from song model and UI so a future backend can be evaluated without rewriting the sequencer.
 - No simultaneous independent clients on one Pico session. Negotiate duplex/recording capabilities and validate firmware before adding those functions.
 
 ## Roadmap
+
+Build and test the original unmodified Jazz 2.6b and Rosegarden 2.1 kits alongside the standalone applications before working on their optional Pico integrations. The existing Jazz adapter sources are experimental and excluded from the standalone build. See [native build notes](NATIVE-BUILD.md).
 
 Phases 0–6 are V7.3 development. Phase 7 is a separate, optional future V8.3 research project; it is not a release gate for the serial MIDI workstation.
 
@@ -49,13 +51,12 @@ flowchart TD
     A --> B
     subgraph SERIAL["PRIMARY TRANSPORT — RS-232 / Pico 2"]
         F["COM1 / verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
-        G["MAX3232 / universal Pico 2 firmware"]
+        G["MAX3232 / dedicated AlphaStation Pico 2 firmware"]
         H["USB-MIDI adapter / DIN MIDI"]
         F <--> G <--> H
     end
     E <--> F
     H <--> S["Roland SC-55 / GM1<br/>GAIA SH-01 controller for future input"]
-    T["TRS-80 Model III / LDOS<br/>MIDIPLAY and Star Siege gaming"] <-->|"19200 baud; matching firmware build"| G
     subgraph LATER["OPTIONAL LONG-TERM RESEARCH — OpenVMS Alpha V8.3"]
         I["Back up V7.3 and verify upgrade prerequisites"]
         J["Upgrade via V7.3-2 to V8.3"]
@@ -71,13 +72,13 @@ flowchart TD
     classDef serial fill:#e1f0e8,stroke:#39745a,color:#163e2d
     classDef future fill:#f7eddc,stroke:#a47b3f,color:#62461c,stroke-dasharray: 5 3
     class A,B,C,D,E current
-    class F,G,H,S,T serial
+    class F,G,H,S serial
     class I,J,K,L,M,N future
 ```
 
 **Current development:** OpenVMS Alpha V7.3 and native DEC C. Begin with the existing RS-232/Pico 2 interface and validate MIDIPLAY and MIDIVIS on the actual AlphaStation. Develop the integrated workstation on V7.3 without waiting for a USB upgrade. Recording, editing and the common transport abstraction are planned, not yet implemented on VMS.
 
-**Optional long-term goal:** after the V7.3 workstation is stable, investigate an upgrade to V8.3 and native PCI USB MIDI. Dashed links denote optional, unvalidated future work; the RS-232/Pico 2 path remains available. PCI controller compatibility and USB stack operation on the AlphaStation 255 under V8.3 remain unverified. The TRS-80 continues to use the same firmware architecture at its own matching baud rate; the diagram does not imply simultaneous access to one Pico.
+**Optional long-term goal:** after the V7.3 workstation is stable, investigate an upgrade to V8.3 and native PCI USB MIDI. Dashed links denote optional, unvalidated future work; the RS-232/Pico 2 path remains available. PCI controller compatibility and USB stack operation on the AlphaStation 255 under V8.3 remain unverified. The TRS-80 is an independent project with its own Pico 2; the AlphaStation device is never shared.
 
 The long-term USB research target is OpenVMS Alpha V8.3, not the current V7.3 installation. HP's V8.3 new-features documentation describes a generic USB driver with a $QIO API; however, the V8.3 Alpha software product description (SPD 82.35.14) limits officially supported USB hardware to the AlphaServer ES47, ES80 and GS1280, at low/full speed. The AlphaStation 255 is listed as an OS-supported model but not as a supported USB platform. PCI card and stack operation on this workstation therefore remain experimental.
 

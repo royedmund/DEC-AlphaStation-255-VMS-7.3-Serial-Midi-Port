@@ -7,6 +7,9 @@ on:
       - 'TESTPROTO.C'
       - 'MIDIPLAY.C'
       - 'MIDIVIS.C'
+      - 'BUILD.COM'
+      - 'MIDIVIS.H'
+      - 'MIDIVIS.OPT'
       - 'FIRMWARE/**'
   workflow_dispatch:
 jobs:
@@ -27,6 +30,21 @@ jobs:
           done
           cc -std=c11 test_midi_desc.c midi_desc.c -o /tmp/pico-desc
           /tmp/pico-desc
+      - name: Package native VMS source (not Alpha executables)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenVMS-V73-C-source
+          path: |
+            MIDIPLAY.C
+            MIDIPROT.H
+            MIDIVIS.C
+            MIDIVIS.H
+            MIDIVIS.OPT
+            TESTPROTO.C
+            BUILD.COM
+            SETMIDI.COM
+            NATIVE-BUILD.md
+          if-no-files-found: error
   firmware:
     runs-on: ubuntu-latest
     strategy:
