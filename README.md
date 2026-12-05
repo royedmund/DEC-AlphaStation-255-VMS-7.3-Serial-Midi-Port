@@ -15,7 +15,7 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 
 **Previous arrangement:** [Machine Room Edition](DEMO/MACHINE/ACMSDEMO.MID) — enhanced motor whirs, terminal chirps and relay clicks, original bass and melody preserved. [Details and generator](DEMO/MACHINE/README.md).
 
-[ACMSDEMO.MID](DEMO/ACMSDEMO.MID) — original upbeat General MIDI tribute to the Australian Computer Museum Society and DEC computing heritage. The primary demonstration file for MIDIPLAY and MIDIVIS; see [DEMO/README.md](DEMO/README.md) for the score structure, reproducible generator and playback instructions.
+[ACMSDEMO.MID](DEMO/ACMSDEMO.MID) — original upbeat General MIDI tribute to the Australian Computer Museum Society and DEC computing heritage. The original arrangement is retained for comparison; the CSIRAC Heritage Edition is the primary demonstration file for MIDIPLAY and MIDIVIS. See [DEMO/README.md](DEMO/README.md) for the score structure, reproducible generators and playback instructions.
 
 ## Project direction — 6 December 2026
 
