@@ -184,7 +184,7 @@ int main(int argc, char **argv)
 {
     FILE *f;
     size_t size;
-    char device[6]="TTA0:";
+    char device[6]="TTB0:";
     unsigned int i,s;
     int result;
     struct dsc$descriptor_s d;
@@ -192,7 +192,7 @@ int main(int argc, char **argv)
                     strcmp(argv[1],"--test")==0))
         return selftest()?SS$_NORMAL:SS$_ABORT;
     if (argc<2 || argc>3) {
-        fputs("Usage: MIDIPLAY file.mid [TTA0:|TTB0:]\n"
+        fputs("Usage: MIDIPLAY file.mid [TTB0:|TTA0:]\n"
               "       MIDIPLAY --TEST\n",stderr);
         return SS$_ABORT;
     }
