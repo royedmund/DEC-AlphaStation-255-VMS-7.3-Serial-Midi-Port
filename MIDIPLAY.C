@@ -1,0 +1,233 @@
+/* MIDIPLAY V0.1 - DEC C / OpenVMS Alpha V7.3.
+ * Host port of the TRS-80 stop-and-wait SMF uploader.
+ * Configure and allocate a dedicated physical terminal before use.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <signal.h>
+#include <descrip.h>
+#include <iodef.h>
+#include <ssdef.h>
+#include <starlet.h>
+#include <lib$routines.h>
+
+#define CAP (256UL * 1024UL)
+#define BLOCK 128
+#define ACK 0x06
+#define CRC_NAK 0x16
+#define PLAYING 0x10
+#define DONE 0x11
+#define CANCELLED 0x12
+#define OK(s) ((s) & 1)
+static unsigned char filedata[CAP+1];
+static unsigned short chan;
+static volatile sig_atomic_t interrupted;
+typedef struct {
+    unsigned short status, count, detail1, detail2;
+} IOSB;
+static unsigned int no_terminators[2] = {0,0};
+
+static void on_interrupt(int sig)
+{
+    (void)sig;
+    interrupted = 1;
+}
+
+static unsigned short crc16(const unsigned char *p, unsigned int n)
+{
+    unsigned int c = 0xffff, i;
+    while (n--) {
+        c ^= (unsigned int)*p++ << 8;
+        for (i=0; i<8; ++i)
+            c = ((c << 1) ^ ((c & 0x8000) ? 0x1021 : 0)) & 0xffff;
+    }
+    return (unsigned short)c;
+}
+static void append_crc(unsigned char *p, unsigned int n)
+{
+    unsigned short c = crc16(p,n);
+    p[n]=(unsigned char)(c>>8);
+    p[n+1]=(unsigned char)c;
+}
+static int io_error(const char *op, unsigned int s)
+{
+    fprintf(stderr,"%s: OpenVMS status %08X\n",op,s);
+    return -1;
+}
+static int send_bytes(unsigned char *p, unsigned int n)
+{
+    IOSB b;
+    unsigned int s;
+    memset(&b,0,sizeof b);
+    s=sys$qiow(0,chan,IO$_WRITEVBLK|IO$M_NOFORMAT,&b,0,0,
+               p,n,0,0,0,0);
+    if (!OK(s)) return io_error("write service",s);
+    if (!OK(b.status)) return io_error("write IOSB",b.status);
+    if (b.count != n) {
+        fprintf(stderr,"Short serial write: %u/%u\n",(unsigned)b.count,n);
+        return -1;
+    }
+    return 0;
+}
+static int receive_byte(void)
+{
+    IOSB b;
+    unsigned int s;
+    unsigned char r=0;
+    memset(&b,0,sizeof b);
+    s=sys$qiow(0,chan,IO$_READVBLK|IO$M_NOECHO|IO$M_NOFILTR|IO$M_TIMED,
+               &b,0,0,&r,1,2,no_terminators,0,0);
+    if (!OK(s)) return io_error("read service",s);
+    if (!OK(b.status)) return io_error("read IOSB",b.status);
+    if (b.count != 1) {
+        fprintf(stderr,"Missing reply byte\n");
+        return -1;
+    }
+    return r;
+}
+static int exchange(unsigned char *p, unsigned int n)
+{
+    if (send_bytes(p,n)<0) return -1;
+    return receive_byte();
+}
+static int command(unsigned char c)
+{
+    return exchange(&c,1);
+}
+static int expect(const char *stage,int r,int want)
+{
+    if (r==want) return 0;
+    if (r>=0) fprintf(stderr,"%s: reply %02X, expected %02X\n",stage,r,want);
+    return -1;
+}
+static int cancel_session(void)
+{
+    int r=command(0x18);
+    if (expect("cancel",r,CANCELLED)<0) return -1;
+    puts("Cancelled.");
+    return 0;
+}
+static int play(unsigned long size)
+{
+    unsigned char header[6], frame[BLOCK+3];
+    unsigned long pos;
+    unsigned int n, attempt;
+    int r;
+    float pause_seconds=0.25f;
+    unsigned int s;
+
+    if (interrupted) return -1;
+    if (expect("handshake",command(0xa5),ACK)<0) return -1;
+    header[0]=(unsigned char)size;
+    header[1]=(unsigned char)(size>>8);
+    header[2]=(unsigned char)(size>>16);
+    header[3]=(unsigned char)(size>>24);
+    append_crc(header,4);
+    if (expect("header",exchange(header,6),ACK)<0) return -1;
+
+    for (pos=0; pos<size; pos+=n) {
+        if (interrupted) { cancel_session(); return -1; }
+        n=(unsigned int)((size-pos>BLOCK)?BLOCK:size-pos);
+        frame[0]=0x42;
+        memcpy(frame+1,filedata+pos,n);
+        append_crc(frame+1,n);
+        for (attempt=0; attempt<3; ++attempt) {
+            r=exchange(frame,n+3);
+            if (r==ACK) break;
+            if (r!=CRC_NAK) return expect("block",r,ACK);
+            fprintf(stderr,"CRC rejected at %lu (attempt %u)\n",pos,attempt+1);
+            if (interrupted) { cancel_session(); return -1; }
+        }
+        if (attempt==3) {
+            cancel_session();
+            return -1;
+        }
+        if ((pos+n==size) || ((pos+n)%8192UL==0)) {
+            printf("Uploaded %lu/%lu bytes\n",pos+n,size);
+            fflush(stdout);
+        }
+    }
+    if (interrupted) { cancel_session(); return -1; }
+    r=command(0x50);
+    if (r!=PLAYING && r!=DONE) return expect("play",r,PLAYING);
+    puts("Playing - Ctrl-C requests stop (subject to VMS signal handling).");
+    while (r==PLAYING) {
+        if (interrupted) { cancel_session(); return -1; }
+        s=lib$wait(&pause_seconds);
+        if (!OK(s)) return io_error("LIB$WAIT",s);
+        if (interrupted) { cancel_session(); return -1; }
+        r=command(0x3f);
+        if (r<0) return -1;
+    }
+    if (expect("completion",r,DONE)<0) return -1;
+    puts("Playback completed.");
+    return 0;
+}
+
+static int selftest(void)
+{
+    static const unsigned char check[]="123456789";
+    unsigned char frame[6]={0x00,0x04,0x00,0x00,0,0};
+    append_crc(frame,4);
+    if (crc16(check,9)!=0x29b1 || crc16(check,0)!=0xffff ||
+        (((unsigned int)frame[4]<<8)|frame[5])!=crc16(frame,4)) {
+        fputs("CRC self-test failed\n",stderr);
+        return 0;
+    }
+    puts("CRC self-test passed (29B1). No serial I/O.");
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    FILE *f;
+    size_t size;
+    char device[6]="TTA0:";
+    unsigned int i,s;
+    int result;
+    struct dsc$descriptor_s d;
+    if (argc==2 && (strcmp(argv[1],"--TEST")==0 ||
+                    strcmp(argv[1],"--test")==0))
+        return selftest()?SS$_NORMAL:SS$_ABORT;
+    if (argc<2 || argc>3) {
+        fputs("Usage: MIDIPLAY file.mid [TTA0:|TTB0:]\n"
+              "       MIDIPLAY --TEST\n",stderr);
+        return SS$_ABORT;
+    }
+    if (argc==3) {
+        if (strlen(argv[2])!=5) return SS$_ABORT;
+        for (i=0;i<5;++i) device[i]=(char)toupper((unsigned char)argv[2][i]);
+        if (strcmp(device,"TTA0:") && strcmp(device,"TTB0:")) {
+            fputs("Only verified dedicated TTA0: or TTB0: allowed.\n",stderr);
+            return SS$_ABORT;
+        }
+    }
+    /* Binary stream access to avoid RMS text record translation. */
+    f=fopen(argv[1],"rb","ctx=stm");
+    if (!f) { perror(argv[1]); return SS$_ABORT; }
+    size=fread(filedata,1,sizeof filedata,f);
+    if (ferror(f)) { perror("MIDI read"); fclose(f); return SS$_ABORT; }
+    fclose(f);
+    if (size<14 || size>CAP || memcmp(filedata,"MThd",4)!=0) {
+        fputs("Invalid SMF header or file outside 14..262144 bytes.\n",stderr);
+        return SS$_ABORT;
+    }
+    printf("MIDIPLAY V0.1: %lu bytes on %s\n",(unsigned long)size,device);
+    d.dsc$w_length=(unsigned short)strlen(device);
+    d.dsc$b_dtype=DSC$K_DTYPE_T;
+    d.dsc$b_class=DSC$K_CLASS_S;
+    d.dsc$a_pointer=device;
+    s=sys$assign(&d,&chan,0,0);
+    if (!OK(s)) { io_error("SYS$ASSIGN",s); return SS$_ABORT; }
+    signal(SIGINT,on_interrupt);
+    result=play((unsigned long)size);
+    s=sys$dassgn(chan);
+    if (!OK(s)) { io_error("SYS$DASSGN",s); result=-1; }
+    if (result<0) {
+        fputs("Wait at least 4 seconds and for Pico ready before retrying.\n",stderr);
+        return SS$_ABORT;
+    }
+    return SS$_NORMAL;
+}
