@@ -32,6 +32,31 @@ Investigate the AlphaStation's PCI slot voltage/keying, supported host-controlle
 
 If feasible, investigate USB MIDI 1.0 class enumeration, endpoint descriptors, bulk transfers, USB MIDI event packets, disconnect/cancellation, timestamping, queueing, and an OpenVMS user-mode interface. Prefer an existing compatible stack and user-mode approach before kernel driver development. A native VMS device/class driver is a much later research project, not a prerequisite for the workstation. The existing Pico/RS-232 path remains the dependable fallback. USB MIDI keyboards may also be connected through the Pico only where firmware and USB topology support it; do not assume hub or multi-device support.
 
+### Proposed long-term native PCI USB MIDI architecture
+
+```mermaid
+flowchart TD
+    K["USB MIDI controller keyboard<br/>USB MIDI Class 1.0"]
+    P["PCI USB host controller<br/>Compatible chipset to be investigated"]
+    subgraph V["OpenVMS Alpha V7.3 — DEC AlphaStation 255"]
+        U["USB host driver and stack"]
+        M["Native MIDI device interface<br/>USB MIDI packets · Event queues · Timestamps"]
+        W["DECwindows MIDI Workstation"]
+        U <--> M
+        M <--> W
+    end
+    K <--> P
+    P <--> U
+    classDef hardware fill:#e8eef5,stroke:#54718e,color:#18334d
+    classDef software fill:#e1f0e8,stroke:#39745a,color:#163e2d
+    class K,P hardware
+    class U,M,W software
+```
+
+*Proposed long-term architecture. PCI controller compatibility and USB stack availability under OpenVMS V7.3 remain unverified.*
+
+This is deferred research, not a dependency of the initial MIDI workstation. The existing Pico 2 / RS-232 transport remains the initial implementation and fallback.
+
 ## Related repositories
 
 - [TRS-80 Simple MIDI OUT / MIDIPLAY](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out)
