@@ -7,28 +7,28 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 ```
 AlphaStation 255 / MIDIPLAY.EXE
   | SYS$ASSIGN + SYS$QIOW / TTDRIVER
-  | COM1 / TTB0: DB9 RS-232, 19200 8N1, no flow control
+  | COM1 / TTB0: DB9 RS-232, 115200 8N1 target, no flow control
 MAX3232 (3.3 V) <-> Pico 2 UART1 GP4/GP5
   | USB host / LEKATO USB MIDI
   | DIN MIDI OUT
 Roland SC-55
 ```
 
-No changes to the Pico firmware or TRS-80 projects. The Pico owns SMF parsing, tempo, scheduling and MIDI output. Do not connect DB9 RS-232 directly to GPIO or a MIDI DIN socket. Verify the existing cable's TX/RX/GND and crossover against the AlphaStation DTE pinout.
+No changes to upstream Pico firmware or TRS-80 projects; a local build-time baud allowlist extension enables experimental faster variants. The Pico owns SMF parsing, tempo, scheduling and MIDI output. Do not connect DB9 RS-232 directly to GPIO or a MIDI DIN socket. Verify the existing cable's TX/RX/GND and crossover against the AlphaStation DTE pinout.
 
 ## Prepare the port
 
-COM1 (the first physical DB9 port) is the project default, normally `TTB0:` under OpenVMS Alpha V7.3 when the SRM console is set to graphics. If SRM uses a serial console, COM1 is `OPA0:` and must not be used for MIDI. From a separate console session, inspect `SHOW TERMINAL TTB0:` and `SHOW DEVICE/FULL TTB0:`. Confirm the physical mapping and that the port is unused before allocation. COM2 (`TTA0:`) is an optional alternative only.
+COM1 (the first physical DB9 port) is the project default, normally `TTB0:` under OpenVMS Alpha V7.3 when the SRM console is set to graphics. If SRM uses a serial console, COM1 is `OPA0:` and must not be used for MIDI. From a separate console session, inspect `SHOW TERMINAL TTB0:` and `SHOW DEVICE/FULL TTB0:`. Confirm the physical mapping and that the port is unused before allocation. COM2 (`TTA0:`) is an optional alternative only. Verify actual mapping on the installed system: earlier AlphaStation manuals use different device naming. The client does not accept OPA devices.
 
 Record the original port configuration. With suitable privileges, allocate and configure the unused port (some qualifiers require LOG_IO or PHY_IO):
 ```
 $ ALLOCATE TTB0:
-$ SET TERMINAL TTB0: /SPEED=19200 /EIGHT_BIT /NOPARITY -
+$ SET TERMINAL TTB0: /SPEED=115200 /EIGHT_BIT /NOPARITY -
   /NOECHO /PASTHRU /NOHOSTSYNC /NOTTSYNC /NOREADSYNC -
   /NOMODEM /NOCOMMSYNC /NOAUTOBAUD /TYPE_AHEAD /NOBROADCAST
 $ SHOW TERMINAL TTB0:
 ```
-Verify 8 data bits, no parity, one stop bit, no flow control. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
+Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@SETMIDI 115200` performs the same setup after a confirmation prompt; use matching firmware at 57600, 38400 or 19200 if necessary. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
 
 ## Build and run
 
@@ -42,9 +42,47 @@ $ MIDIPLAY "CANYON.MID"
 
 Transfer MIDI files in binary mode, preserving exact byte length and use a suitable RMS binary/stream or fixed record format. Inspect DIRECTORY/FULL and compare the length/checksum to the original if upload fails. Format 0/1 PPQN, up to 256 KiB, subject to firmware limits. Wait for the Pico ready LED. Start with a short known-good file. Ctrl-C cancellation is best effort and must be checked on real VMS; after an ambiguous failure do not send more bytes, wait at least four seconds for the firmware watchdog and ready LED (or reset Pico if necessary).
 
+## High-speed firmware (experimental)
+
+The physical AlphaStation serial hardware supports up to 115200 baud (User Information EK-VLLXA-UI-B01, Appendix B, p. B-5); actual V7.3 driver support and signal integrity need real testing. Keep the known-working 19200 TRS-80 UF2 backed up. The native USB universal firmware is fetched at exact commit `6779b30ee947b61c3238c7cd1d9640c177464752`. Only its CMake baud allowlist is changed in a disposable checkout. No upstream changes, no changes to its scheduler or wire protocol. Reflash the matching speed when switching hosts. Higher serial speeds do not accelerate DIN MIDI or change song tempo.
+
+Windows PowerShell, existing Pico SDK 2.3.0 installation:
+```powershell
+.\FIRMWARE\BUILD-PICO.ps1 -Baud 115200 -Clean
+```
+Output: `FIRMWARE/build-115200/PICOOTGV-115200.uf2`; script prints SHA256. [GitHub Actions](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions) builds 19200/38400/57600/115200 variants with SHA256 and upstream revision. A build is not hardware validation.
+
+With 8N1 and 128-byte blocks, theoretical payload ceiling excluding ACK turnaround is baud/10 * 128/131: ~1876 B/s at 19200, 3752 at 38400, 5627 at 57600 and 11255 at 115200. First establish baseline at 19200, then use the same SMF at each higher speed. Record throughput, retries, Pico UART faults, completion, repeated cold boots. Do not promote an unvalidated UF2.
+
+## DEC C implementation
+
+- MIDIPLAY.C: native QIO transport, binary RMS file access, DCL foreign command, CRC-retry state machine, progress, approximate elapsed-wall-time upload rate and playback heartbeat.
+- MIDIPROT.H: ANSI C89, explicit endian packing, CRC and SMF preflight; full parsing stays on Pico.
+- TESTPROTO.C: portable protocol vectors; `@BUILD` also compiles and runs the tests. `MIDIPLAY --TEST` checks CRC without serial I/O.
+- SETMIDI.COM: dedicated COM1 setup after operator confirmation.
+- BUILD.COM: native C build. `@BUILD VISUAL` adds the Xlib executable.
+
+This is OpenVMS Alpha V7.3, not VAX machine code. Source uses VAX-era C89 and common VMS system services; VAX device names, speeds, headers and linkage require separate testing. Baud is configured by DCL, not auto-detected. Transfer all C/H/COM/OPT files as text, and MIDI files as exact binary.
+
+## DECwindows visualizer — MIDIVIS.EXE
+
+```
+$ @BUILD VISUAL
+$ MIDIVIS :== $SYS$DISK:[]MIDIVIS.EXE
+$ MIDIVIS "CANYON.MID"
+```
+
+Requires DECwindows Motif programming headers, a working X display and DECW$XLIBSHR. Use a graphics session or a correctly configured SET DISPLAY. On systems without DECwindows use MIDIPLAY.EXE.
+
+MIDIVIS shares the file upload implementation with MIDIPLAY. Before upload it checks idle 70h -> 70h; if unavailable, use ordinary MIDIPLAY. During playback 71h requests a 17-byte response: status + 16 pitch-range velocities (0..127); no unsolicited bytes. Each band covers eight MIDI pitches; percussion channel 10 excluded. This is MIDI activity, not PCM audio amplitude or a spectrum analyser. Pico pacing is 1.5 ms/byte in this mode even at higher baud, so query at roughly 15 Hz and interpolate toward targets at ~30 FPS. Status in each response is also the heartbeat. Frame rates are targets, not measured.
+
+Asynchronous SYS$QIO preposts a complete read; its AST only publishes a flag. Foreground validates the IOSB and full frame, updates visual state and queues the next request. Exactly one outstanding response. Static IOSB/buffer lifetime extends through cancellation; no Xlib, stdio or heap calls from AST. This differs from continuously re-queuing raw MIDI because the Pico is a request/reply device, not a raw MIDI stream. A reply timeout aborts safely; no speculative cancellation after an ambiguous frame.
+
+Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resize recreates the Pixmap; all graphics calls are foreground-only. Key 1: 16 coloured pitch bars with peaks. Key 2: rotating radial vectors and dots. Q/Esc/window close requests cancellation after a complete reply. No OpenGL or sound card required. Particle physics and projected 3D are future extensions, not implemented. Native build, display and AST behaviour still require physical testing.
+
 ## Wire protocol
 
-19200 8N1 (or a matching 9600 firmware and port setting); no RTS/CTS or XON/XOFF. All values below hexadecimal.
+115200 8N1 target (57600, 38400, 19200 or 9600 matching builds also possible); no RTS/CTS or XON/XOFF. All values below hexadecimal.
 
 - A5 -> 06 handshake.
 - Four-byte little-endian file size, then big-endian CRC16 of size bytes -> 06.
@@ -54,6 +92,10 @@ Transfer MIDI files in binary mode, preserving exact byte length and use a suita
 - CRC16/CCITT-FALSE: polynomial 1021, initial FFFF, no reflection or final XOR. Check vector 123456789 -> 29B1.
 
 ## References
+
+- [AlphaStation 255 hardware manual](https://www.g8wrb.co.uk/useful-stuff/Dec/Alpha/AlphaStation-555/ek-vllxa-ui-b01.pdf) — Appendix B serial speeds and connectors.
+- [DECwindows application programming guide](https://docs.vmssoftware.com/vsi-decwindows-motif-for-openvms-guide-to-application-programming/) — Xlib linkage and graphics programming.
+- [Original MIDITRAK telemetry](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK) — original graphical client.
 
 Development baseline: OpenVMS Alpha V7.3 and DEC C; newer VSI documentation is supplementary, not evidence that a feature exists on V7.3.
 
