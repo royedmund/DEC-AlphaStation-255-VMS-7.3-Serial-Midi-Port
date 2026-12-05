@@ -154,55 +154,73 @@ function csiracEdition(){
    if(bar===3||bar===7){bend(8,t+2.5,2700);note(8,t+2.53,57+key,1.12,76);bend(8,t+3,14300);bend(8,t+3.72,8192)}
   }
  }
- // Mid-song dial-up homage: two independent GM square-wave channels.
- // Musical approximation of telephone dial tones, DTMF-like digits,
- // carrier/answer tones, training chirps and a final connection signal.
- // Frequencies are mapped to the nearest MIDI note and default +/-2
- // semitone pitch bend; this is not a real modem waveform or data stream.
- const modem=20+4*32+8;
- meta(0,modem,6,'Dial-up modem - dial, answer, negotiate, connect');
- init(15,modem,80,82,40);init(16,modem,80,78,88);
- for(const tr of [4,5,14])cc(tr,modem,11,74);
- function modemTone(tr,b,hz,d,v){
-  const sem=69+12*Math.log2(hz/440),n=Math.round(sem);
-  bend(tr,b,Math.max(0,Math.min(16383,Math.round(8192+(sem-n)*4096))));
-  note(tr,b,n,d,v);
+ // Five evenly spaced dial-up homages, using the same two GM channels.
+ // Scale the handshake in real seconds, not beats, so its acceleration is
+ // independent of the composition's changing tempo. No sampled audio.
+ const starts=[22,47,72,97,122], speeds=[1.10,.94,.80,.66,.52];
+ const timeline=[{b:0,sec:0,bpm:120}];
+ let seconds=10;
+ for(let k=0;k<sections.length;k++){
+  timeline.push({b:20+k*32,sec:seconds,bpm:sections[k][1]});
+  seconds+=32*60/sections[k][1];
  }
- modemTone(15,modem,350,.64,74);modemTone(16,modem,440,.64,74);
- const digits=[[697,1209],[770,1336],[852,1477],[941,1336],[697,1477],[770,1209]];
- for(let k=0;k<digits.length;k++){
-  const b=modem+.8+k*.25;
-  modemTone(15,b,digits[k][0],.15,90);modemTone(16,b,digits[k][1],.15,88);
+ function beatAt(sec){
+  let seg=timeline[0];
+  for(const x of timeline)if(x.sec<=sec)seg=x;
+  return seg.b+(sec-seg.sec)*seg.bpm/60;
  }
- // Alternating ringback and answer carrier; a familiar high whistle.
- modemTone(15,modem+2.5,440,.55,80);modemTone(16,modem+2.5,480,.55,78);
- modemTone(15,modem+3.25,440,.55,80);modemTone(16,modem+3.25,480,.55,78);
- modemTone(16,modem+4,2100,1.25,100);
- modemTone(15,modem+4.35,1300,.6,88);
- // Rapid FSK-style negotiation and pitch-swept training squeals.
- for(let k=0;k<16;k++){
-  const b=modem+5.5+k*.125;
-  modemTone(15,b,[1200,2200,1200,2200,2200,1200,1200,2200][k%8],.083,96-k%3*5);
-  modemTone(16,b+.05,[1650,1850,1850,1650][k%4],.06,82);
+ for(let pass=0;pass<5;pass++){
+  const at=b=>beatAt(starts[pass]+b*60/152*speeds[pass]);
+  const modBend=(tr,b,v)=>bend(tr,at(b),Math.max(0,Math.min(16383,Math.round(v))));
+  const modNote=(tr,b,n,d,v)=>note(tr,at(b),n,at(b+d)-at(b),v);
+  const modCC=(tr,b,k,v)=>cc(tr,at(b),k,v);
+  meta(0,at(0),6,'Dial-up modem '+(pass+1)+' of 5 - dial, answer, negotiate, connect');
+  init(15,at(0),pass>=3?81:80,82,40);
+  init(16,at(0),pass>=2?81:80,78,88);
+  // Duck accompaniment briefly, leaving the lead, bass and rhythm audible.
+  for(const tr of [4,5,14])modCC(tr,0,11,74);
+  function modemTone(tr,b,hz,d,v){
+   const sem=69+12*Math.log2(hz/440),n=Math.round(sem);
+   // Later handshakes deliberately drift sharp/flat and add modulation.
+   const drift=pass*170*(Math.floor(b*10)%2?1:-1);
+   modBend(tr,b,8192+(sem-n)*4096+drift);
+   modNote(tr,b,n,d,v);
+  }
+  modemTone(15,0,350,.64,74);modemTone(16,0,440,.64,74);
+  const digits=[[697,1209],[770,1336],[852,1477],[941,1336],[697,1477],[770,1209]];
+  for(let k=0;k<digits.length;k++){
+   const b=.8+k*.25;
+   modemTone(15,b,digits[k][0],.15,90);modemTone(16,b,digits[k][1],.15,88);
+  }
+  modemTone(15,2.5,440,.55,80);modemTone(16,2.5,480,.55,78);
+  modemTone(15,3.25,440,.55,80);modemTone(16,3.25,480,.55,78);
+  modCC(16,3.95,1,pass*14);
+  modemTone(16,4,2100,1.25,100);
+  modemTone(15,4.35,1300,.6,88);
+  for(let k=0;k<16;k++){
+   const b=5.5+k*.125;
+   modemTone(15,b,[1200,2200,1200,2200,2200,1200,1200,2200][k%8],.083,96-k%3*5);
+   modemTone(16,b+.05,[1650,1850,1850,1650][k%4],.06,82);
+  }
+  for(let k=0;k<4;k++){
+   const b=7.75+k*.8;
+   modemTone(15,b,1450+k*175,.61,93);
+   for(let j=1;j<=5;j++)modBend(15,b+j*.10,8192+([3500,11000,15000,6500,8192][j-1]-8192)*(1+pass*.12));
+   modemTone(16,b+.12,2500-k*220,.48,84);
+   for(let j=1;j<=4;j++)modBend(16,b+.12+j*.09,8192+([12500,4000,11500,8192][j-1]-8192)*(1+pass*.12));
+  }
+  for(let k=0;k<24;k++){
+   const b=11+k*.10;
+   modemTone(k%2?16:15,b,[980,2100,1300,1850,2225,1650,1200][(k*5)%7],.065,85+k%4*3);
+  }
+  // All five handshakes resolve into Colonel Bogey's signature motif.
+  for(const [b,n] of [[13.5,69],[14,66],[14.5,68],[15,69]]){
+   modBend(15,b,8192);modNote(15,b,n+24,.29,87);
+  }
+  for(const tr of [15,16]){modBend(tr,15.75,8192);modCC(tr,15.75,1,0);modCC(tr,15.75,120,0);modCC(tr,15.75,123,0)}
+  for(const tr of [4,5,14])modCC(tr,16,11,127);
+  meta(0,at(16),6,'Modem '+(pass+1)+' connected - electronic celebration resumes');
  }
- for(let k=0;k<4;k++){
-  const b=modem+7.75+k*.8;
-  modemTone(15,b,1450+k*175,.61,93);
-  for(let j=1;j<=5;j++)bend(15,b+j*.10,[3500,11000,15000,6500,8192][j-1]);
-  modemTone(16,b+.12,2500-k*220,.48,84);
-  for(let j=1;j<=4;j++)bend(16,b+.12+j*.09,[12500,4000,11500,8192][j-1]);
- }
- // A short burst of digital chatter resolves into the song's rising motif.
- for(let k=0;k<24;k++){
-  const b=modem+11+k*.10;
-  modemTone(k%2?16:15,b,[980,2100,1300,1850,2225,1650,1200][(k*5)%7],.065,85+k%4*3);
- }
- for(const [b,n] of [[13.5,69],[14,66],[14.5,68],[15,69]]){
-  bend(15,modem+b,8192);note(15,modem+b,n+24,.29,87);
- }
- for(const tr of [15,16]){bend(tr,modem+15.75,8192);cc(tr,modem+15.75,123,0)}
- for(const tr of [4,5,14])cc(tr,modem+16,11,127);
- meta(0,modem+16,6,'Modem connected - electronic celebration resumes');
  // Return to the dry original motif: the computer winds back to 1951.
  const wind=20+sections.length*32;
  // A decelerating four-bar coda sheds the orchestra, drums and synths

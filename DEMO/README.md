@@ -4,7 +4,7 @@
 
 **[ACMSDEMO.MID](CSIRAC/ACMSDEMO.MID)** — Electronic Warp / Celebration, an independent musical tribute to CSIRAC, CSIRO's pioneering computing research, the [Australian Computer Museum Society](https://acms.org.au/) and DEC computing heritage.
 
-Inspired by [CSIRO's first computer](https://www.csiro.au/news/All/Articles/2024/November/Our-first-computer-turns-75-today) and its 1951 performance of Colonel Bogey. The music develops from an unaccompanied square-wave motif through increasingly joyful electronic pop and an orchestral jubilee at 192 BPM, with a mid-song dial-up modem handshake, before gradually winding down to the exact opening melody.
+Inspired by [CSIRO's first computer](https://www.csiro.au/news/All/Articles/2024/November/Our-first-computer-turns-75-today) and its 1951 performance of Colonel Bogey. The music develops from an unaccompanied square-wave motif through increasingly joyful electronic pop and an orchestral jubilee at 192 BPM, with five evenly spaced, progressively faster and more distorted dial-up modem handshakes, before gradually winding down to the exact opening melody.
 
 | File | Purpose |
 |---|---|
@@ -12,7 +12,7 @@ Inspired by [CSIRO's first computer](https://www.csiro.au/news/All/Articles/2024
 | [CSIRAC/CSIRAC.js](CSIRAC/CSIRAC.js) | Reproducible Node.js generator |
 | [CSIRAC/README.md](CSIRAC/README.md) | History, musical structure and detailed specifications |
 
-GM1, SMF format 1, 17 tracks, 96 PPQN, 49,421 bytes, 152.493 seconds. Target Roland SC-55 and dedicated AlphaStation Pico 2. Peak 15 simultaneous MIDI notes, not a hardware partial count.
+GM1, SMF format 1, 17 tracks, 96 PPQN, 55,210 bytes, 152.493 seconds. Target Roland SC-55 and dedicated AlphaStation Pico 2. Peak 16 simultaneous MIDI notes, not a hardware partial count.
 
 Earlier original and Machine Room arrangements are retired from the current tree. Duplicate copies of the current CSIRAC MIDI have been removed; the original files and prior revisions remain in Git history. Historical MIDI software distributions elsewhere in the repository are separate and unchanged.
 
