@@ -155,6 +155,8 @@ Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resiz
 
 ## References
 
+- [Historical OpenVMS MIDI software research](HISTORICAL-MIDI.md) — Rosegarden 2.1, TiMidity and TiMidity++ archive findings, potential external-player integration, licensing and verification limits.
+
 - [AlphaStation 255 hardware manual](https://www.g8wrb.co.uk/useful-stuff/Dec/Alpha/AlphaStation-555/ek-vllxa-ui-b01.pdf) — Appendix B serial speeds and connectors.
 - [DECwindows application programming guide](https://docs.vmssoftware.com/vsi-decwindows-motif-for-openvms-guide-to-application-programming/) — Xlib linkage and graphics programming.
 - [Original MIDITRAK telemetry](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK) — original graphical client.
