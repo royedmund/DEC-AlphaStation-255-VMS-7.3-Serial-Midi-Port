@@ -33,7 +33,7 @@ public:
     virtual void NextTrack(){smf.track();}
     virtual int Write(tEvent *e,uchar *p,int n){
         tChannelEvent *c=e->IsChannelEvent();
-        if(n<0 || e->Clock<0)return 1;
+        if(n<0 || e->Clock<0){smf.fail();return 1;}
         smf.event((unsigned long)e->Clock,e->Stat,c?c->Channel:-1,p,(unsigned)n);
         return 0;
     }
@@ -47,7 +47,7 @@ class tVmsPicoPlayer : public tPlayer {
     unsigned int ef;
     int haveEf,haveChan,pending,stopWanted;
     unsigned long pos;
-    unsigned int chunk,retries;
+    unsigned int chunk,retries,pollDelay;
     unsigned char reply;
     PicoIosb rx;
     unsigned int terminators[2];
@@ -122,7 +122,7 @@ class tVmsPicoPlayer : public tPlayer {
     }
 public:
     tVmsPicoPlayer(tSong *s):tPlayer(s),phase(Idle),chan(0),ef(0),
-        haveEf(0),haveChan(0),pending(0),stopWanted(0),pos(0),chunk(0),retries(0){
+        haveEf(0),haveChan(0),pending(0),stopWanted(0),pos(0),chunk(0),retries(0),pollDelay(0){
         writer=new PicoWriter;
         terminators[0]=terminators[1]=0;
     }
@@ -162,7 +162,7 @@ public:
         if(!writer->smf.finish()){
             finish("Unable to encode song (256 KiB / 64 tracks / invalid event order).");return;
         }
-        RecdBuffer.Clear();pos=0;retries=0;stopWanted=0;
+        RecdBuffer.Clear();pos=0;retries=0;stopWanted=0;pollDelay=0;
         if(!openPort()){finish("Cannot open dedicated MIDI terminal. Check COM1 and DCL settings.");return;}
         if(!command(0xa5,Handshake)){finish("Serial handshake I/O failed. Wait for Pico ready.");return;}
         Playing=1;Start(25);
@@ -176,7 +176,15 @@ public:
     virtual void Notify(){
         unsigned int flags,s;
         int sent=0;
-        if(!Playing||!pending)return;
+        if(!Playing)return;
+        if(!pending){
+            if(phase==Poll && (stopWanted || ++pollDelay>=10)){
+                pollDelay=0;
+                if(!command(stopWanted?0x18:0x3f,stopWanted?Cancel:Poll))
+                    finish("Serial polling failed. Wait for Pico ready.");
+            }
+            return;
+        }
         s=sys$readef(ef,&flags);
         if(s==SS$_WASCLR)return;
         if(s!=SS$_WASSET){finish("Event flag failure. Wait for Pico watchdog.");return;}
@@ -202,8 +210,7 @@ public:
         case Play:
         case Poll:
             if(reply==0x11){finish(0);return;}
-            if(reply==0x10)sent=command(stopWanted?0x18:0x3f,
-                                         stopWanted?Cancel:Poll);
+            if(reply==0x10){phase=Poll;pollDelay=0;return;}
             break;
         case Cancel:
             if(reply==0x12){finish(0);return;}
