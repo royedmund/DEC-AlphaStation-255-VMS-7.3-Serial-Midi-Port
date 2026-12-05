@@ -84,6 +84,7 @@ public:
         }
         for(i=0;i<n;++i)put(data[i]);
     }
+    void fail(){good=0;}
     int finish(){endTrack();return good&&tracks==expected&&
                          midi_valid_header(bytes,used);}
     const unsigned char *data()const{return bytes;}
