@@ -2,20 +2,34 @@
 
 Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3, DEC C, Roland SC-55 (GM1). Development source, not yet compiled or tested on OpenVMS.
 
+## Project inspiration — CSIRAC, CSIRO and Australia's computer-music heritage
+
+**Primary demonstration: [CSIRAC Heritage Edition — ACMSDEMO.MID](DEMO/CSIRAC/ACMSDEMO.MID)** · [Download MIDI](https://raw.githubusercontent.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/main/DEMO/CSIRAC/ACMSDEMO.MID) · [Musical arrangement, history and playback instructions](DEMO/CSIRAC/README.md)
+
+This project is inspired by Australia's pioneering contribution to digital computing and computer music. Developed at the Radiophysics Laboratory in Sydney by the Council for Scientific and Industrial Research (CSIR, which became CSIRO in 1949), the CSIR Mk 1 — later known as CSIRAC — was Australia's first programmable digital computer. It ran its initial test program on 14 November 1949. Trevor Pearcey and Maston Beard developed the machine, and mathematician Geoff Hill programmed it to produce musical tones using timed electrical pulses.
+
+In 1951, the computer publicly performed Kenneth J. Alford's *Colonel Bogey March*. CSIRAC is widely recognised as the first known digital computer to play music. Our DEC AlphaStation 255 / OpenVMS MIDI project celebrates that Australian achievement by bringing the same musical idea to a later generation of computing hardware.
+
+### Boot Sequence: A Digital Odyssey — Electronic Warp / Orchestral Crescendo
+
+The demonstration begins with ten seconds of simple monophonic square-wave music inspired by CSIRAC, develops the Colonel Bogey motif into increasingly frantic electronic pop with strings, brass, timpani and digital effects, reaches 188 BPM, then stops and returns to the original unaccompanied motif. It is an independent tribute, not an exact historical audio reconstruction or an official commission from CSIRO or the Australian Computer Museum Society (ACMS).
+
+Historical inspiration and further reading:
+
+- [CSIRO — Our first computer turns 75 today!](https://www.csiro.au/news/All/Articles/2024/November/Our-first-computer-turns-75-today)
+- [University of Melbourne — The music of CSIRAC](https://cis.unimelb.edu.au/about/history/csirac/music)
+- [Museums Victoria — CSIRAC and the Radiophysics Laboratory](https://collections.museumsvictoria.com.au/articles/1489)
+- [ABC Science Show — Recreating the first digital computer music](https://www.abc.net.au/listen/programs/scienceshow/recreating-the-first-digital-computer-music/11227382)
+- [Australian Computer Museum Society](https://acms.org.au/)
+
+The CSIRAC Heritage Edition is the sole current project demo. Earlier original and Machine Room arrangements have been retired from the current tree and remain available through Git history. See [DEMO/README.md](DEMO/README.md) for the current file and build instructions.
+
 ## Historical OpenVMS MIDI source
 
 - [JAZZ/](JAZZ/) — original, unmodified Jazz 2.6b OpenVMS distribution and build notes; archive import is checksum-gated.
 - [ROSEGARDEN/](ROSEGARDEN/) — original Rosegarden 2.1 VMS distribution and build notes; checksum-gated archive import.
 - [TIMIDITY/](TIMIDITY/) — original TiMidity 0.2i and TiMidity++ 2.10.0 distributions and build notes; checksum-gated archive import.
 - [JAZZ-PICO/](JAZZ-PICO/) — experimental Pico adapter, separate from the original distribution.
-
-## Main demo tune — Boot Sequence: A Digital Odyssey
-
-**Primary demonstration:** [CSIRAC Heritage Edition](DEMO/CSIRAC/ACMSDEMO.MID) — opens with ten seconds of monophonic Colonel Bogey in tribute to Australia's pioneering digital computer music (1950–1951), develops the Colonel Bogey motif throughout into increasingly frantic orchestral synth-pop at up to 188 BPM, then returns to the exact dry square-wave opening. [History, references and generator](DEMO/CSIRAC/README.md).
-
-**Previous arrangement:** [Machine Room Edition](DEMO/MACHINE/ACMSDEMO.MID) — enhanced motor whirs, terminal chirps and relay clicks, original bass and melody preserved. [Details and generator](DEMO/MACHINE/README.md).
-
-[ACMSDEMO.MID](DEMO/ACMSDEMO.MID) — original upbeat General MIDI tribute to the Australian Computer Museum Society and DEC computing heritage. The original arrangement is retained for comparison; the CSIRAC Heritage Edition is the primary demonstration file for MIDIPLAY and MIDIVIS. See [DEMO/README.md](DEMO/README.md) for the score structure, reproducible generators and playback instructions.
 
 ## Project direction — 6 December 2026
 
@@ -188,7 +202,7 @@ Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resiz
 Development baseline: OpenVMS Alpha V7.3 and DEC C; newer VSI documentation is supplementary, not evidence that a feature exists on V7.3.
 
 - [VSI C User's Guide for OpenVMS](https://docs.vmssoftware.com/vsi-c-user-s-guide-for-openvms-systems/) — compiler, RMS, descriptors and system service calling conventions.
-- [Original OpenVMS V7.3 documentation archive](http://odl.sysworks.biz/disk$vaxdocdec022/opsys/vmsos73/index.html) — historical baseline; archive was not accessible during this update.
+- [OpenVMS V7.3 documentation archive (mirror)](https://www.zx.net.nz/mirror/h30266.www3.hp.com/odl/vax/opsys/vmsos73/vmsos73/vmsos73.htm) — historical baseline.
 - [OpenVMS FAQ — serial device mapping](https://www.vajhoej.dk/arne/vms/vmsfaq/vmsfaq_021.html)
 
 - [Original MIDIPLAY](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY)

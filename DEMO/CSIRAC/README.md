@@ -4,9 +4,9 @@
 
 ## Inspiration: CSIRAC (1950–1951)
 
-Australia's CSIR Mk 1, later renamed CSIRAC, pioneered real-time music on a digital computer. Programmer Geoff Hill used timed electrical pulses sent to a loudspeaker rather than a modern synthesiser. The machine performed Kenneth J. Alford's 1914 *Colonel Bogey March* at the Sydney Conference of Automatic Computing Machines in 1951 (the Victorian Heritage Register dates the conference to 7–9 August). No known contemporary recording of that performance survives. Paul Doornbusch and collaborators reconstructed its sound through surviving paper tapes, technical documentation and engineers' knowledge.
+Australia's CSIR Mk 1, later renamed CSIRAC, was developed at the Sydney Radiophysics Laboratory of CSIR (later CSIRO), ran its first test program on 14 November 1949, and pioneered real-time computer music. Programmer Geoff Hill used timed electrical pulses sent to a loudspeaker rather than a modern synthesiser. The machine performed Kenneth J. Alford's 1914 *Colonel Bogey March* at the Sydney Conference of Automatic Computing Machines in 1951. No known contemporary recording of that performance survives. Paul Doornbusch and collaborators reconstructed its sound through surviving paper tapes, technical documentation and engineers' knowledge.
 
-The first ten seconds retain the previous deliberately austere, monophonic GM square-wave interpretation of the familiar march. It is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The **Electronic Warp — Orchestral Crescendo** revision develops the Colonel Bogey contour throughout, with a newly composed answer derived from the motif. Octave echoes, chopped notes, pitch bends, key shifts, tape motor sweeps and drum-machine grooves grow steadily faster. Orchestral strings, French horns, brass, timpani and flute join in stages, culminating in a frantic 188 BPM electronic/orchestral finale. At the climax all channels are silenced (including release tails), a half-second pause follows, and the exact original ten-second square-wave note sequence returns completely alone. No original recordings or samples are embedded; the separate Machine Room and original demo editions remain unchanged.
+The first ten seconds retain the previous deliberately austere, monophonic GM square-wave interpretation of the familiar march. It is not a transcription of the ABC audio or Doornbusch's reconstruction, nor a cycle-accurate model of CSIRAC. The **Electronic Warp — Orchestral Crescendo** revision develops the Colonel Bogey contour throughout, with a newly composed answer derived from the motif. Octave echoes, chopped notes, pitch bends, key shifts, tape motor sweeps and drum-machine grooves grow steadily faster. Orchestral strings, French horns, brass, timpani and flute join in stages, culminating in a frantic 188 BPM electronic/orchestral finale. At the climax all channels are silenced (including release tails), a half-second pause follows, and the exact original ten-second square-wave note sequence returns completely alone. No original recordings or samples are embedded; the earlier Machine Room and original demo editions have been retired from the current tree and remain in Git history.
 
 | Approx. start | Section | Tempo |
 |---|---|---|
@@ -25,13 +25,14 @@ The first ten seconds retain the previous deliberately austere, monophonic GM sq
 
 GM1, SMF format 1, 14 tracks, 96 PPQN, 37,383 bytes, 135.625 seconds, 3,736 note-ons; peak 12 simultaneous MIDI notes (not a hardware partial count). Target Roland SC-55 and dedicated AlphaStation Pico 2; below 256 KiB upload limit. No GS-specific sounds or SysEx. Byte-level validation checked chunk boundaries, VLQs, matched note events, all 14 end-of-track events, tempo changes, identical monophonic opening and closing note sequences, and no active notes during the intervening shutdown. Physical playback, partial usage and audible quality remain to be tested.
 
-Rebuild from this directory: `node CSIRAC.js ACMSDEMO.MID`. The former two-argument invocation is accepted for convenience, but the Machine Room input is no longer used. Transfer in binary mode and use MIDIPLAY or MIDIVIS as described in the project README.
+Rebuild from this directory: `node CSIRAC.js ACMSDEMO.MID`. The former two-argument invocation is accepted for convenience, but the Machine Room input is no longer used. Transfer in binary mode and use MIDIPLAY or MIDIVIS as described in the [project README](../../README.md).
 
 ## Historical references
+
+- [CSIRO — Our first computer turns 75 today!](https://www.csiro.au/news/All/Articles/2024/November/Our-first-computer-turns-75-today)
 
 - [University of Melbourne — The music of CSIRAC](https://cis.unimelb.edu.au/about/history/csirac/music)
 - [Paul Doornbusch — CSIRAC: The First Computer to Play Music](https://www.doornbusch.net/csirac.html)
 - [ABC Science Show — Recreating the first digital computer music](https://www.abc.net.au/listen/programs/scienceshow/recreating-the-first-digital-computer-music/11227382)
-- [Victorian Heritage Register — CSIRAC](https://vhd.heritagecouncil.vic.gov.au/places/114928)
-- [Kenneth J. Alford — Colonel Bogey March, public-domain score](https://imslp.org/wiki/Colonel_Bogey_March_(Alford%2C_Kenneth_J.))
-- [The sounds of DEC mini-computers](https://www.youtube.com/watch?v=aGOM7SozBJk)
+- [Museums Victoria — CSIRAC and the Radiophysics Laboratory](https://collections.museumsvictoria.com.au/articles/1489)
+- [Kenneth J. Alford — Colonel Bogey March, public-domain score](https://imslp.org/wiki/Colonel_Bogey_March_%28Alford%2C_Kenneth_J.%29)
