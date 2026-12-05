@@ -1,0 +1,27 @@
+---------------------------------*-text-*---------------------------------
+
+    TiMidity -- Experimental MIDI to WAVE converter
+    Copyright (C) 1995 Tuukka Toivonen <toivonen@clinet.fi>
+
+--------------------------------------------------------------------------
+
+	This is the README file for the TiMidity v0.2 support files,
+contained in the archive timidity-lib-0.2.tar.gz (or tilib02i.zip).  These
+files are intended for use with the file timidity-0.2i.tar.gz (timid02i.zip)
+available at http://www.clinet.fi/~toivonen/timidity/
+
+	These files are identical to those in the earlier
+timidity-lib-0.1.tar.gz, with the exception of this file (README.lib).  For
+instructions on how to use these files, see the file INSTALL included in the
+source distribution.
+
+	There are six MIDI sequences in the midi directory.  Three of these
+are short test patterns and not much fun to listen to.  The other three are
+music arrangements decoded off alt.binaries.sounds.midi.  They are arranged
+for solo instruments; two are piano compositions, and one is for guitar.
+
+	These can be played with the acoustic piano and nylon guitar patches
+in the patch directory.  The patches were created by Dustin McCartney and
+redistributed with his kind permission.  More of Dustin's patches can be
+found on the Ultrasound FTP sites -- see the file INSTALL in the source
+distribution for a list of these sites.
