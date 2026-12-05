@@ -9,6 +9,10 @@ Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI c
 - [TIMIDITY/](TIMIDITY/) — original TiMidity 0.2i and TiMidity++ 2.10.0 distributions and build notes; checksum-gated archive import.
 - [JAZZ-PICO/](JAZZ-PICO/) — experimental Pico adapter, separate from the original distribution.
 
+## Main demo tune — Boot Sequence: A Digital Odyssey
+
+[ACMSDEMO.MID](DEMO/ACMSDEMO.MID) — original upbeat General MIDI tribute to the Australian Computer Museum Society and DEC computing heritage. The primary demonstration file for MIDIPLAY and MIDIVIS; see [DEMO/README.md](DEMO/README.md) for the score structure, reproducible generator and playback instructions.
+
 ## Project direction — 6 December 2026
 
 The AlphaStation 255 is our primary retro MIDI workstation platform: native OpenVMS C, DECwindows graphics, future GM1 recording, multitrack sequencing, editing and composition. The TRS-80 Model III retains its existing MIDI players, workstation experiments and real-time gaming/Star Siege role. The AlphaStation has its own dedicated Pico 2 and independently maintained firmware; the TRS-80 uses a different physical Pico 2 and separate firmware.
