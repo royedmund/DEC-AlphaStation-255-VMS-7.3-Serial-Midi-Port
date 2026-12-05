@@ -1,0 +1,41 @@
+# Retro MIDI workstation — project direction
+
+Decision recorded 6 December 2026: the AlphaStation 255 is the primary retro MIDI workstation development platform; the TRS-80 Model III retains gaming, real-time MIDI effects, existing file playback and existing workstation experiments. No deletion or migration of working TRS-80 software. Star Siege and its low-latency game/live transport remain supported.
+
+## Design principles
+
+- OpenVMS Alpha V7.3, native Digital/DEC C, conservative C89 style; use native RMS, system services and DECwindows Xlib/Motif.
+- Roland SC-55 is the GM1 reference sound module; GAIA SH-01 is an initial external MIDI keyboard/controller. Keep playback and recording independent of controller brand.
+- Keep the existing Pico 2 native USB MIDI host as the first hardware transport. Preserve the shared protocol, known-working firmware and 19200 TRS-80 builds. Alpha high-speed variants are experimental until verified; baud must match at both ends.
+- Keep musical scheduling on Pico initially. Alpha owns the user interface, composition, storage, editing and visualisation. Current 256 KiB Pico upload arena remains the per-file limit, even when Alpha has more RAM.
+- Do not introduce native USB dependencies into the initial workstation. Separate transport from song model and UI so a future backend can be evaluated without rewriting the sequencer.
+- No simultaneous independent clients on one Pico session. Negotiate duplex/recording capabilities and validate firmware before adding those functions.
+
+## Roadmap
+
+| Phase | Work | Status / exit gate |
+|---|---|---|
+| 0 | Retrieve and commission AlphaStation | Hardware health, backups, V7.3 and DEC C confirmed |
+| 1 | Native MIDIPLAY, existing Pico interface | Native compilation, binary SMF upload, SC-55 audio, clean cancel and completion at 19200 |
+| 2 | High-speed serial | Measure 38400, 57600 and 115200; no dropped bytes or UART faults; retain stable fallback |
+| 3 | MIDIVIS DECwindows graphics | Native Xlib build, pitch bars and radial vectors, verify smooth rendering and no playback regression |
+| 4 | MIDI input and recording | Use existing Pico bidirectional capabilities after negotiation; GAIA input, timestamps, note-off safety, SMF save/reload |
+| 5 | Integrated MIDI workstation | Transport controls, song library, multitrack event model, tempo map, piano roll, channel mixer, GM1 program/bank selection, quantise, undo and SMF import/export |
+| 6 | Additional graphics | Particle system, vector waves, projected wireframes and note-event display; measure CPU/render performance |
+| 7 | Native PCI USB research | Deferred feasibility investigation only; see below |
+
+The integrated workstation is a future application, not a claim that recording or editing already exists on OpenVMS. First bring up the actual machine and preserve reliable playback.
+
+## Future PCI USB and native MIDI driver (deferred)
+
+Investigate the AlphaStation's PCI slot voltage/keying, supported host-controller chipset and firmware/OS requirements before purchasing a card. A PCI USB controller alone is insufficient: V7.3 Alpha must have a compatible USB host-controller driver and USB stack (or these would need to be implemented). Do not assume later VSI or OpenVMS 7.3-1/7.3-2 USB support exists in V7.3, or that a later driver supports this workstation.
+
+If feasible, investigate USB MIDI 1.0 class enumeration, endpoint descriptors, bulk transfers, USB MIDI event packets, disconnect/cancellation, timestamping, queueing, and an OpenVMS user-mode interface. Prefer an existing compatible stack and user-mode approach before kernel driver development. A native VMS device/class driver is a much later research project, not a prerequisite for the workstation. The existing Pico/RS-232 path remains the dependable fallback. USB MIDI keyboards may also be connected through the Pico only where firmware and USB topology support it; do not assume hub or multi-device support.
+
+## Related repositories
+
+- [TRS-80 Simple MIDI OUT / MIDIPLAY](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out)
+- [TRS-80 Workstation / canonical universal firmware development](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi)
+- [Star Siege — TRS-80 GM1 gaming](https://github.com/royedmund/TRS-80-Model-III-MIDI-Invaders)
+
+See [COMMISSIONING.md](COMMISSIONING.md) for the initial physical test session.
