@@ -20,13 +20,41 @@ The historical VMS code declares VMScommandstr as a pointer without visible allo
 - Relevant reference files: READMIDI.C, PLAYMIDI.C, DEC_A.C, AMD_A.C, MOTIF_C.C and other interface code. Useful as references for SMF timing, audio buffering and native UI patterns, not necessary for external SC-55 synthesis.
 - Software synthesis and PCM/WAV output are distinct from our external hardware MIDI transport. Keep them optional. MMOV installation and audio-device support are unverified on our machine.
 
-## Jazz++
+## Jazz 2.6b — verified OpenVMS port (18 August 1997)
 
-The upstream Jazz++ project documents Windows and Linux support and wxWindows/wxWidgets. No VAX or Alpha OpenVMS port has been verified; do not list it as an established VMS port without a period source archive or build record. It remains a UI reference only.
+The subsequently supplied JAZZ_V26B.zip confirms Patrick Moreau's genuine Alpha and VAX OpenVMS port of Jazz 2.6b, the historical predecessor of Jazz++. This corrects the earlier unverified-port entry. Outer freeware_readme.txt and inner jazz-v26b.zip (241 entries, root jazz-src-v26b/) document DEC C++ 5.0/5.2 and wxWindows 1.67 with Motif. Both Alpha and VAX executables, source, documentation, object ZIPs and demo MIDI files are present. The VMS port has no wxhelp contextual help; DOC/JAZZ.DOC is available instead.
+
+- SRC/JAZZ.EXE (6,181,376 bytes), JAZZ.EXE_VAX (1,672,192 bytes), AXPOBJS.ZIP, VAXOBJS.ZIP.
+- SRC/COMPILE_AXP.COM and LINK_AXP.COM are the actual Alpha build scripts. Adapt the hard-coded WX_INCLBASE, WX_INCLX and WX_LIB logical names to the installed wxWindows source/library. VMS_AXP_12.OPT links WX.OLB and DECwindows Motif/X11R5 shareable images. Preserve VMS RMS record attributes when extracting; several source/command files use variable-length records.
+- The README says to copy [.SRC].JAZZ to SYS$LOGIN:JAZZ.CFG; the archive actually contains SRC/JAZZ.CFG. Test configuration lookup on the installed system.
+- The historical kit supports track and event editing, piano roll, quantization, transpose, undo, harmony, random rhythms and GS sound editing. GS-specific functions must be reviewed against our GM1 baseline and SC-55 support.
+
+### MIDI backend opportunity
+
+SRC/CONFIG.H comments out DEV_SEQUENCER2 and DEV_MPU401, and SRC/JAZZ.CC initializes Midi to tNullPlayer. The VMS compile script defines VMS and wx_motif but enables neither Linux driver. SRC/PLAYER.H defines tNullPlayer with no-op output/play/stop and zero clock. Thus the supplied VMS source has editing but no functional hardware playback/recording backend; the port author recommends TiMidity for exported SMFs.
+
+The abstract tPlayer (SRC/PLAYER.H, implemented in PLAYER.CC) exposes Installed, StartPlay, StopPlay, OutEvent (buffer-full retry contract), OutNow, OutBreak, GetRealTimeClock, FlushToDevice, AllNotesOff, recording buffers and optional thru methods. A future tVmsPicoPlayer could implement this interface in a separate GPL-compatible fork. This is a proposed integration, not existing code. Initial experiment: export a binary SMF from Jazz and play it with existing MIDIPLAY/MIDIVIS; later evaluate full transport, timing/clock, live MIDI input, queue backpressure, panic and stop/cancel. Do not assume the current file-upload protocol supplies synchronized per-event sequencing or arbitrary seeks.
+
+```mermaid
+flowchart TD
+    J["Jazz 2.6b / DEC C++ / wxWindows Motif"]
+    F["SMF export — first interoperability test"]
+    P["MIDIPLAY / MIDIVIS — native DEC C"]
+    V["Proposed tVmsPicoPlayer — later GPL-compatible fork"]
+    Q["OpenVMS V7.3 QIO transport"]
+    H["COM1 / MAX3232 / Pico 2"]
+    S["Roland SC-55 / GAIA SH-01"]
+    J --> F --> P --> Q
+    J -.-> V
+    V -.-> Q
+    Q <--> H <--> S
+```
+
+All Jazz experiments remain on V7.3 initially; no V8.3 or native USB dependency. No native compilation, binary execution or MIDI integration tested yet.
 
 ## Licensing and priorities
 
-Rosegarden and TiMidity include GNU GPL license texts. Review the applicable license and individual sample redistribution terms before any source reuse or distribution. Prefer separate programs communicating through SMF files or an external-player interface; do not copy GPL code into the current project without a deliberate licensing decision.
+Rosegarden, TiMidity and Jazz include GNU GPL license texts (Jazz source headers specify GPL v2 or later). Review the applicable license and individual sample redistribution terms before any source reuse or distribution. Prefer separate programs communicating through SMF files or an external-player interface; do not copy GPL code into the current project without a deliberate licensing decision.
 
 First commission AlphaStation, build native MIDIPLAY and MIDIVIS and prove serial playback on V7.3. Then evaluate Rosegarden interoperability and optional TiMidity software synthesis. Keep independent native workstation development and optional V8.3 USB research as documented in WORKSTATION.md.
 
