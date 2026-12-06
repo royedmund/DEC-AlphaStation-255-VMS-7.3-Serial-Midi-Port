@@ -71,7 +71,8 @@ The [verified successful CI run](https://github.com/royedmund/DEC-AlphaStation-2
 
 ## 5. DECwindows
 
-- [ ] Confirm working X display and DECwindows development headers; compile/link and record any diagnostics.
+- [x] Native MIDIVIS build succeeded on OpenVMS Alpha V7.3-1 with Compaq C V6.5-001 (6 December 2026, operator transcript; previous revision).
+- [ ] Rebuild with the new --DEMO option. Run from DECterm on the active desktop: `MIDIVIS "--DEMO"`. Verify bars, radial mode, resize, exit and responsiveness without serial hardware.
 - [ ] Use matching experimental Visual firmware (70h/71h capability). Test MIDIVIS pitch bars and radial mode, resizing, Q/Esc and window close.
 - [ ] Compare complete playback and Pico metrics with MIDIPLAY. Treat 30 FPS and 15 Hz telemetry as targets, not measured results.
 

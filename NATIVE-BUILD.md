@@ -32,6 +32,15 @@ $ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 Run one application at a time. Match firmware speed, restore port settings and deallocate after testing. Increase baud only after baseline success. The optional "--FAST" flag selects A6/1024-byte blocks; normal A5/128 works with the same dedicated firmware. At 256 KiB, 2048 normal vs 256 fast blocks, or 87.5% fewer ACK exchanges; not eightfold wire throughput.
 
+## Offline graphics diagnostic
+
+From a DECterm on the active DECwindows desktop:
+```text
+$ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
+$ MIDIVIS "--DEMO"
+```
+Uses synthetic activity and the normal Pixmap renderer without a file, serial channel or Pico. Use 1/2 to switch modes, resize and Q/Esc/window close to exit. --CHECK does not open X11. Native demo run still pending.
+
 ## Design and diagnostics
 - MIDIPLAY.C: documented preposted asynchronous QIO receive, synchronous write, SYS$SYNCH, IOSB checks and explicit CRC retry. No speculative retry on timeout; wait for watchdog/ready.
 - MIDIPROT.H: byte order, nibble CRC, header and chunk checks. --CHECK checks the bytes independently of serial/X11. Pico validates actual MIDI events.

@@ -25,7 +25,7 @@ static Window win;
 static Pixmap back;
 static GC gc;
 static Atom wm_delete;
-static int screen,w=800,h=440,closed,mode;
+static int screen,w=800,h=440,closed,mode,demo_mode;
 static unsigned long bg,fg,palette[N];
 /* Latest MIDI pitch-band velocity, eased display level, and peak hold.
  * These are MIDI activity estimates, never sampled audio amplitude. */
@@ -84,13 +84,19 @@ int visual_open(void)
       "#f7e365","#c6ed65","#91e97a","#5bdda0","#46d8c8","#4ad9ed"};
     XColor exact,actual;
     int i;
+    /* Reset all visual state at the start of each display session. */
+    closed=0; mode=0; phase=0.0;
+    memset(level,0,sizeof level);
+    memset(target,0,sizeof target);
+    memset(peak,0,sizeof peak);
     dpy=XOpenDisplay(NULL);
     if(!dpy) { fputs("Cannot open DECwindows display\n",stderr); return 0; }
     screen=DefaultScreen(dpy); bg=BlackPixel(dpy,screen); fg=WhitePixel(dpy,screen);
     win=XCreateSimpleWindow(dpy,RootWindow(dpy,screen),40,40,800,440,0,fg,bg);
     gc=XCreateGC(dpy,win,0,NULL);
     XSetGraphicsExposures(dpy,gc,False);
-    XStoreName(dpy,win,"MIDIVIS - AlphaStation GM1");
+    XStoreName(dpy,win,demo_mode ?
+               "MIDIVIS - OFFLINE GRAPHICS DEMO" : "MIDIVIS - AlphaStation GM1");
     XSelectInput(dpy,win,ExposureMask|StructureNotifyMask|KeyPressMask);
     wm_delete=XInternAtom(dpy,"WM_DELETE_WINDOW",False);
     XSetWMProtocols(dpy,win,&wm_delete,1);
@@ -138,7 +144,9 @@ static void draw(void)
     int i,j,x,y,bw,base,available,bar,ph;
     double a,r,cx,cy,ca,sa;
     XPoint points[N+1];
-    const char *title="MIDIVIS   GM1 pitch activity (not audio amplitude)";
+    const char *title=demo_mode ?
+        "MIDIVIS   DEMO - simulated MIDI activity (no audio)" :
+        "MIDIVIS   GM1 pitch activity (not audio amplitude)";
     const char *keys="1 Bars   2 Radial vectors   Q / Esc Stop";
     if(!win||!back)return;
     XSetForeground(dpy,gc,bg);
@@ -183,6 +191,62 @@ static void draw(void)
     XCopyArea(dpy,back,win,gc,0,0,(unsigned)w,(unsigned)h,0,0);
     XFlush(dpy);
 }
+/* Deterministic synthetic velocity patterns in the same sixteen pitch
+ * bands used by live telemetry. A bass pulse, moving melody, chord and
+ * arpeggio exercise easing, peak decay, colour and both render modes.
+ * No MIDI bytes are emitted and no serial or event-flag services called.
+ * Frame-based animation intentionally matches the existing renderer. */
+static void demo_targets(unsigned long frame)
+{
+    static const int melody[16]={5,7,8,10,8,7,5,4,6,8,9,11,12,9,7,5};
+    static const int chords[4][3]={{4,6,8},{5,7,9},{3,5,7},{4,7,10}};
+    unsigned int beat=(unsigned int)((frame/15UL)%16UL);
+    unsigned int pos=(unsigned int)(frame%15UL);
+    unsigned int bar=beat/4;
+    unsigned int i;
+    double env=(15.0-pos)/15.0;
+    for(i=0;i<N;++i)target[i]=0.0;
+    target[1+(bar%3)]=0.90*env;
+    for(i=0;i<3;++i)
+        target[chords[bar][i]]=0.25+0.35*env;
+    target[melody[beat]]=0.95*env;
+    target[11+(frame/5UL)%5UL]=0.20+0.60*(5.0-frame%5UL)/5.0;
+    if(beat==15 && pos>10)
+        for(i=0;i<N;++i)target[i]=0.0;
+}
+
+int visual_demo(volatile sig_atomic_t *stop)
+{
+    unsigned long frame=0;
+    unsigned int s;
+    float delay=0.033f;
+    int result=0;
+    demo_mode=1;
+    if(!visual_open()){
+        demo_mode=0;
+        return -1;
+    }
+    puts("MIDIVIS offline graphics demo - no serial I/O or audio.");
+    puts("1 Bars, 2 Radial vectors, Q/Esc or close window to exit.");
+    while(!closed && !*stop){
+        events();
+        if(closed || *stop)break;
+        demo_targets(frame);
+        draw();
+        ++frame;
+        s=lib$wait(&delay);
+        if(!OK(s)){
+            fprintf(stderr,"MIDIVIS demo LIB$WAIT status %08X\n",s);
+            result=-1;
+            break;
+        }
+    }
+    visual_close();
+    demo_mode=0;
+    printf("MIDIVIS demo ended after %lu rendered frames.\n",frame);
+    return result;
+}
+
 /* Return 0 on normal completion, 1 when user asks to stop at a known
  * frame boundary, -1 on ambiguous failure (caller must not send cancel).
  * Poll every other frame, about 15 Hz; rendering aims at ~30 FPS.

@@ -7,6 +7,7 @@
  * Usage: MIDIPLAY [--FAST] file.mid [TTB0:|TTA0:]
  *        MIDIPLAY --CHECK file.mid  (no device or display access)
  *        MIDIPLAY --TEST            (CRC self-test only)
+ *        MIDIVIS --DEMO             (simulated graphics, no serial or SMF)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -228,9 +229,29 @@ int main(int argc, char **argv)
     if (argc==2 && (strcmp(argv[1],"--TEST")==0 ||
                     strcmp(argv[1],"--test")==0))
         return selftest()?SS$_NORMAL:SS$_ABORT;
+    /* Demo is a separate entry point: no file, channel assignment,
+     * serial event flag, capability probe or Pico commands. */
+    if (argc>1 && (!strcmp(argv[1],"--DEMO") ||
+                   !strcmp(argv[1],"--demo"))) {
+#ifdef VISUAL
+        if (argc!=2) {
+            fputs("Usage: MIDIVIS --DEMO\n",stderr);
+            return SS$_ABORT;
+        }
+        signal(SIGINT,on_interrupt);
+        return visual_demo(&interrupted)==0?SS$_NORMAL:SS$_ABORT;
+#else
+        fputs("--DEMO is available in MIDIVIS only.\n",stderr);
+        return SS$_ABORT;
+#endif
+    }
     /* Parse optional transport mode before file/device selection. */
     if(argc>1 && (!strcmp(argv[1],"--FAST")||!strcmp(argv[1],"--fast"))){
         fast_mode=1;--argc;++argv;
+    }
+    if(argc>1 && (!strcmp(argv[1],"--DEMO") || !strcmp(argv[1],"--demo"))) {
+        fputs("--DEMO must be used alone with MIDIVIS.\n",stderr);
+        return SS$_ABORT;
     }
     if(argc==3 && (!strcmp(argv[1],"--CHECK")||!strcmp(argv[1],"--check")))check_only=1;
     if (argc<2 || argc>3 || (!check_only &&

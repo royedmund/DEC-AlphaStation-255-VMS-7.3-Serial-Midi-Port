@@ -190,6 +190,17 @@ $! Optional 1 KiB upload on matching new firmware:
 $ MIDIVIS "--FAST" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
+### Offline graphics demo
+
+From a DECterm on the AlphaStation's running DECwindows desktop (or a Telnet session with an authorised, working X display):
+
+```text
+$ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
+$ MIDIVIS "--DEMO"
+```
+
+The demo generates synthetic MIDI pitch-band velocity patterns, exercises the same double-buffered graphics, easing, peak indicators and resize handling as live playback, and labels the window as simulated. Press 1 for bars, 2 for radial vectors, Q/Esc or close the window to exit. It does not load a MIDI file, assign TTB0:, issue serial QIO or require the Pico or sound module. No sound is generated. The ~30 FPS pacing is a target, not a measured refresh rate. If XOpenDisplay fails, run from DECterm or check the authorised DECwindows display setup. --CHECK remains a non-graphical SMF structural check.
+
 Requires DECwindows Motif programming headers, a working X display and DECW$XLIBSHR. Use a graphics session or a correctly configured SET DISPLAY. On systems without DECwindows use MIDIPLAY.EXE.
 
 MIDIVIS shares the file upload implementation with MIDIPLAY. Before upload it checks idle 70h -> 70h; if unavailable, use ordinary MIDIPLAY. During playback 71h requests a 17-byte response: status + 16 pitch-range velocities (0..127); no unsolicited bytes. Each band covers eight MIDI pitches; percussion channel 10 excluded. This is MIDI activity, not PCM audio amplitude or a spectrum analyser. Pico pacing is 1.5 ms/byte at 19200 and below, approximately two serial character times at higher baud, so query at roughly 15 Hz and interpolate toward targets at ~30 FPS. Status in each response is also the heartbeat. Frame rates are targets, not measured.
