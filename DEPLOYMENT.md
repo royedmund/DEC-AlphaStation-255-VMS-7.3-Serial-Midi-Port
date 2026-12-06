@@ -26,7 +26,7 @@ Run PowerShell in the repository checkout. Windows 11 curl.exe is required (not 
 - Password is prompted for once; passed to curl on stdin, not in command arguments or a file. FTP itself is plaintext; keep it on a trusted LAN, no internet exposure.
 - Native VMS CWD syntax is URL-encoded; curl singlecwd sends the full VMS directory. Uses passive FTP (PASV); use -Active only if needed and permitted by the firewall.
 - C/H/COM/OPT use ASCII transfer; ACMSDEMO.MID uses binary and is downloaded again and checked against local SHA256.
-- Stops on first failure; no automatic retries or deletion of VMS file versions. A partial upload is possible; do not build after a failed deployment. Correct the issue and rerun.
+- Existing empty directories are supported without a listing preflight. Each transfer checks its own destination; scripts are sent last. Stops on first failure; no automatic retries or deletion of VMS file versions. A partial upload is possible; do not build after a failed deployment. Correct the issue and rerun.
 - -PlayerOnly skips MIDIVIS source. No firmware flashing or historical package installation.
 
 | Logical directory | Deployed files |

@@ -11,25 +11,26 @@ The dedicated firmware source is in FIRMWARE/SRC. Build from Windows with Pico S
 Or use the [Actions build](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions) artifacts. Each rate has a UF2 and SHA256. The earlier v0.3 build [47530570671](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47530570671) succeeded at 19200, 38400, 57600 and 115200. Native VMS compilation and electrical testing are separate acceptance gates.
 
 ## C sources
-Transfer .C, .H, .COM and .OPT as text; .MID as binary. Use a separate VMS directory. Preserve file types.
+Use [DEPLOYMENT.md](DEPLOYMENT.md) to transfer C/H/COM/OPT as ASCII and the demo as verified binary into the concealed MIDI_ROOT tree.
 ```text
-$ @BUILD
-$ MIDIPLAY :== $SYS$DISK:[]MIDIPLAY.EXE
-$ MIDIVIS :== $SYS$DISK:[]MIDIVIS.EXE
-$ MIDIPLAY "--TEST"
-$ MIDIPLAY "--CHECK" "CANYON.MID"
+$ @MIDI_ROOT:[000000]BUILD PLAYER
+$ @MIDI_ROOT:[000000]TEST
+$ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
 ```
-The default build compiles both programs; @BUILD PLAYER works without DECwindows. @BUILD VISUAL is an alias for both. DECwindows development headers and DECW$XLIBSHR are required for MIDIVIS. /FLOAT=G_FLOAT keeps float in F-floating format for LIB$WAIT. Build and link on V7.3; Linux CI is NOT an Alpha/OpenVMS compiler.
+The default build is PLAYER; VISUAL compiles both programs. For a flat directory use @BUILD PLAYER LOCAL or @BUILD VISUAL LOCAL. DECwindows headers and DECW$XLIBSHR are needed for VISUAL. /FLOAT=G_FLOAT retains F-floating float for LIB$WAIT. Native compilation with Compaq C V6.5-001 on V7.3-1 is pending; Linux CI is not a native Alpha/OpenVMS compiler.
 
-After confirming COM1 mapping and original settings, flash the dedicated 19200 UF2 and:
+After confirming COM1 mapping and recording original modes, flash the dedicated 19200 UF2:
 ```text
-$ @SETMIDI 19200
-$ MIDIPLAY "CANYON.MID"
-$ MIDIVIS "CANYON.MID"
-$ MIDIPLAY "--FAST" "CANYON.MID"
-$ MIDIVIS "--FAST" "CANYON.MID"
+$ @MIDI_ROOT:[000000]SETMIDI 19200
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
-Run one application at a time. Match firmware speed and SETMIDI argument, restore port settings after testing. Increase baud in steps only after success. Fast mode uses A6 and 1024-byte blocks; normal A5/128 works with the same dedicated firmware. At a 256 KiB payload, 2048 normal blocks vs 256 fast blocks, 87.5% fewer ACK exchanges. Not an eightfold increase in wire throughput. At 115200 the ideal payload limit before ACK turnaround is approximately 11486 B/s (1024/1027 * 11520).
+For the visualiser:
+```text
+$ @MIDI_ROOT:[000000]BUILD VISUAL
+$ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
+$ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
+```
+Run one application at a time. Match firmware speed, restore port settings and deallocate after testing. Increase baud only after baseline success. The optional "--FAST" flag selects A6/1024-byte blocks; normal A5/128 works with the same dedicated firmware. At 256 KiB, 2048 normal vs 256 fast blocks, or 87.5% fewer ACK exchanges; not eightfold wire throughput.
 
 ## Design and diagnostics
 - MIDIPLAY.C: documented preposted asynchronous QIO receive, synchronous write, SYS$SYNCH, IOSB checks and explicit CRC retry. No speculative retry on timeout; wait for watchdog/ready.

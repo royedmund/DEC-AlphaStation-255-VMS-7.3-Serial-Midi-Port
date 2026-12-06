@@ -1,12 +1,13 @@
 # AlphaStation 255 — first commissioning session
 
-Planned after retrieval from storage. This is a checklist, not a report of completed physical tests.
+Commissioning began on 6 December 2026: AlphaStation 255 booted OpenVMS Alpha V7.3-1; Compaq C V6.5-001, Telnet/FTP and both online serial devices confirmed. MIDI_ROOT is established. See [DEPLOYMENT.md](DEPLOYMENT.md). Native builds, physical COM1 identification and MIDI tests remain pending.
 
 ## 1. Hardware and operating system
 
 - [ ] With power disconnected, inspect case, cables, fans, obvious damage, dust and signs of corrosion. If damage is present, resolve before energising; do not open the power supply.
 - [ ] Connect known-good monitor/keyboard or appropriate console, then boot. Record SRM console mode and installed graphics, memory and storage.
-- [ ] Confirm OpenVMS version and DEC C version. Check DECwindows installation and display.
+- [x] Confirm OpenVMS version and C compiler version (V7.3-1, Compaq C V6.5-001).
+- [ ] Check DECwindows programming headers and display for native visualiser.
 - [ ] Back up important system/user data before making system changes.
 
 ```text
@@ -26,16 +27,15 @@ If a command or qualifier is unavailable, use the installed V7.3 HELP and record
 ## 2. Establish original application baselines and build native software
 
 - [ ] Build and run the unmodified Jazz 2.6b and Rosegarden 2.1 kits in separate directories. Preserve original ZIPs and record historical library prerequisites; no Pico modifications yet.
-- [ ] Build MIDIPLAY and MIDIVIS with `@BUILD` (or `@BUILD PLAYER` when Xlib headers are unavailable). Use `--CHECK` on the original editors' binary SMF exports.
+- [ ] Build MIDIPLAY with `@MIDI_ROOT:[000000]BUILD PLAYER`, then MIDIVIS with `@MIDI_ROOT:[000000]BUILD VISUAL`. Use `--CHECK` on the original editors' binary SMF exports.
 
-- [ ] Transfer MIDIPLAY.C, MIDIPROT.H, TESTPROTO.C, BUILD.COM, SETMIDI.COM and the MIDIVIS.C/H/OPT files as text. Transfer a small known-good .MID file in binary, verify exact length.
+- [ ] Run DEPLOY-VMS.ps1 from Windows using the physical FTP root; transfer all sources as ASCII and verify ACMSDEMO.MID by binary round-trip SHA256.
 - [ ] Run native build and record compiler/linker messages, even warnings. Test protocol without opening the serial port.
 
 ```text
-$ @BUILD
-$ MIDIPLAY :== $SYS$DISK:[]MIDIPLAY.EXE
-$ MIDIPLAY --TEST
-$ MIDIPLAY --CHECK "CANYON.MID"
+$ @MIDI_ROOT:[000000]BUILD PLAYER
+$ @MIDI_ROOT:[000000]TEST
+$ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
 ```
 
 ## 3. First serial playback
@@ -47,8 +47,8 @@ $ MIDIPLAY --CHECK "CANYON.MID"
 - [ ] Upload a short known-good SMF, listen on SC-55, confirm completion. Try cancel and repeat. On ambiguous failure stop sending bytes, wait at least four seconds and for ready LED, or reset the Pico.
 
 ```text
-$ @SETMIDI 19200
-$ MIDIPLAY "CANYON.MID"
+$ @MIDI_ROOT:[000000]SETMIDI 19200
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
 SETMIDI assumes TTB0: has been verified; if not, do not run it. Restore original port modes and deallocate after testing or before changing baud. Do not apply permanent terminal settings.
@@ -76,9 +76,9 @@ The [verified successful CI run](https://github.com/royedmund/DEC-AlphaStation-2
 - [ ] Compare complete playback and Pico metrics with MIDIPLAY. Treat 30 FPS and 15 Hz telemetry as targets, not measured results.
 
 ```text
-$ @BUILD VISUAL
-$ MIDIVIS :== $SYS$DISK:[]MIDIVIS.EXE
-$ MIDIVIS "CANYON.MID"
+$ @MIDI_ROOT:[000000]BUILD VISUAL
+$ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
+$ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
 Stop at the first unresolved hardware, compiler or transport issue; diagnose it before introducing another variable. Save results in a new dated test log when actual tests are performed.

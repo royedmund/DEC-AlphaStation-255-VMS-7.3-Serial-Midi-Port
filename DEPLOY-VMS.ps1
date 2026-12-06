@@ -88,13 +88,12 @@ function Invoke-Transfer([string[]]$Options) {
 }
 $tmp = $null
 try {
-    # Confirm target directories exist before modifying any files.
-    foreach ($dir in ($manifest.Directory | Sort-Object -Unique)) {
-        $url = 'ftp://{0}:{1}/{2}/' -f $FtpHost,$Port,([Uri]::EscapeDataString($dir))
-        Write-Host "Checking $dir"
-        Invoke-Transfer @('--list-only','--output','NUL',$url)
-    }
-    foreach ($entry in $manifest) {
+    # Do not NLST empty target directories: older FTP servers may report
+    # "no files found" as a failure. Each upload checks CWD itself.
+    # Send procedures last, after the sources and verified MIDI file.
+    $ordered = @($manifest | Where-Object { $_.Directory -ne ($root + ']') })
+    $ordered += @($manifest | Where-Object { $_.Directory -eq ($root + ']') })
+    foreach ($entry in $ordered) {
         Write-Host "Uploading $($entry.Source) -> $($entry.Directory)$($entry.File) [$($entry.Mode)]"
         $options = @('--upload-file',$entry.Local)
         if ($entry.Mode -eq 'ASCII') { $options += '--use-ascii' }

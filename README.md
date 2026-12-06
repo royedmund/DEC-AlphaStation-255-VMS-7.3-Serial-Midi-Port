@@ -118,7 +118,7 @@ $ SET TERMINAL TTB0: /SPEED=115200 /EIGHT_BIT /NOPARITY -
   /NOMODEM /NOCOMMSYNC /NOAUTOBAUD /TYPE_AHEAD /NOBROADCAST
 $ SHOW TERMINAL TTB0:
 ```
-Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@SETMIDI 115200` performs the same setup after a confirmation prompt; use matching firmware at 57600, 38400 or 19200 if necessary. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
+Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@MIDI_ROOT:[000000]SETMIDI 115200` performs the same setup after a confirmation prompt; use matching firmware at 57600, 38400 or 19200 if necessary. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
 
 ## Windows 11 deployment and first native build
 
@@ -145,13 +145,13 @@ No Pico or sound module is required for these offline tests. Once they pass, ver
 ```
 $ @MIDI_ROOT:[000000]BUILD PLAYER
 $ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
-$ MIDIPLAY --TEST
-$ MIDIPLAY --CHECK "CANYON.MID"
-$ MIDIPLAY "CANYON.MID" TTB0:
+$ MIDIPLAY "--TEST"
+$ MIDIPLAY "--CHECK" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTB0:
 $! After baseline validation on the new firmware:
-$ MIDIPLAY --FAST "CANYON.MID"
+$ MIDIPLAY "--FAST" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 $! TTB0: is the default, so the device argument may be omitted.
-$ MIDIPLAY "CANYON.MID"
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
 Transfer MIDI files in binary mode, preserving exact byte length and use a suitable RMS binary/stream or fixed record format. Inspect DIRECTORY/FULL and compare the length/checksum to the original if upload fails. Format 0/1 PPQN, up to 256 KiB, subject to firmware limits. Wait for the Pico ready LED. Start with a short known-good file. Ctrl-C cancellation is best effort and must be checked on real VMS; after an ambiguous failure do not send more bytes, wait at least four seconds for the firmware watchdog and ready LED (or reset Pico if necessary).
@@ -174,7 +174,7 @@ Both executables use the same preposted QIO receive, CRC, upload, SMF preflight 
 
 - MIDIPLAY.C: native QIO transport, binary RMS file access, DCL foreign command, CRC-retry state machine, progress, approximate elapsed-wall-time upload rate and playback heartbeat.
 - MIDIPROT.H: ANSI C89, explicit endian packing, CRC and SMF preflight; full parsing stays on Pico.
-- TESTPROTO.C: portable protocol vectors; `@BUILD` also compiles and runs the tests. `MIDIPLAY --TEST` checks CRC without serial I/O.
+- TESTPROTO.C: portable protocol vectors; `BUILD.COM` also compiles and runs the tests. `MIDIPLAY --TEST` checks CRC without serial I/O.
 - SETMIDI.COM: dedicated COM1 setup after operator confirmation.
 - BUILD.COM: native C build. `@BUILD VISUAL` adds the Xlib executable.
 
@@ -185,9 +185,9 @@ This is OpenVMS Alpha V7.3, not VAX machine code. Source uses VAX-era C89 and co
 ```
 $ @MIDI_ROOT:[000000]BUILD VISUAL
 $ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
-$ MIDIVIS "CANYON.MID"
+$ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 $! Optional 1 KiB upload on matching new firmware:
-$ MIDIVIS --FAST "CANYON.MID"
+$ MIDIVIS "--FAST" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
 Requires DECwindows Motif programming headers, a working X display and DECW$XLIBSHR. Use a graphics session or a correctly configured SET DISPLAY. On systems without DECwindows use MIDIPLAY.EXE.
