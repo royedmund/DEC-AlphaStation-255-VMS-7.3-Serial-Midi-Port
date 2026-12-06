@@ -1,6 +1,6 @@
 # Windows 11 to OpenVMS Alpha deployment
 
-Confirmed commissioning environment (6 December 2026): AlphaStation 255 233 MHz, OpenVMS Alpha V7.3-1, Compaq C V6.5-001, FTP and Telnet enabled; TTA0: and TTB0: online. TTB0: reported no owner at 9600 baud. Physical COM1 mapping, native builds and MIDI hardware remain to be tested.
+Confirmed commissioning environment (6 December 2026): AlphaStation 255 233 MHz, OpenVMS Alpha V7.3-1, Compaq C V6.5-001, FTP and Telnet enabled. Physical COM2 (TTA0:) verified by loopback and first 19200-baud MIDI playback. Native builds and offline graphics have passed.
 
 ## Prepare once
 
@@ -47,12 +47,12 @@ BUILD defaults to PLAYER, compiles with Compaq C ANSI89 and G_FLOAT, and runs th
 
 ## Hardware commissioning (separate stage)
 
-Confirm physical COM1 mapping, record original modes, and use the matching dedicated AlphaStation Pico firmware at 19200. Configure the unused TTB0: from a separate Telnet session; approve the prompt only after verification:
+Confirm physical COM2 mapping, record original modes, and use the matching dedicated AlphaStation Pico firmware at 19200. Configure the unused TTA0: from the Telnet session that will run playback; approve the prompt only after verification:
 ```text
 $ @MIDI_ROOT:[000000]SETMIDI 19200
 $ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
-$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTB0:
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTA0:
 ```
-Restore the recorded terminal modes and DEALLOCATE TTB0: when finished. No permanent mode changes. SETMIDI attempts to deallocate after a configuration error; it does not guess the original modes. Use minimal authorised privileges if the terminal driver requires them. Do not allocate a console device.
+Restore the recorded terminal modes and DEALLOCATE TTA0: when finished. No permanent mode changes. SETMIDI attempts to deallocate after a configuration error; it does not guess the original modes. Use minimal authorised privileges if the terminal driver requires them. Do not allocate a console device.
 
-Status: source-level integration only; Windows FTP deployment and native VMS compile/run still need testing on the real machines.
+Status: Windows FTP deployment, exact MIDI round-trip verification, native player/visual builds and offline diagnostics have passed. First MIDIPLAY playback succeeded; live MIDIVIS, repeatability and higher rates remain to be tested. The new default-device revision needs a native rebuild. If TTA0: is already allocated and correctly configured in the current process, do not allocate it again.

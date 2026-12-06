@@ -50,7 +50,7 @@ flowchart TD
     end
     A --> B
     subgraph SERIAL["PRIMARY TRANSPORT — RS-232 / Pico 2"]
-        F["COM1 / verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
+        F["COM2 / TTA0: verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
         G["MAX3232 / dedicated AlphaStation Pico 2 firmware"]
         H["USB-MIDI adapter / DIN MIDI"]
         F <--> G <--> H

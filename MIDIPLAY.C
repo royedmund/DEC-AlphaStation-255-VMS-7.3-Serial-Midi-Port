@@ -4,7 +4,7 @@
  * The host loads an SMF byte-for-byte and transfers it; the Pico owns
  * tempo, event scheduling and USB MIDI. No MIDI timing occurs in VMS.
  * Configure and allocate a dedicated physical terminal before use.
- * Usage: MIDIPLAY [--FAST] file.mid [TTB0:|TTA0:]
+ * Usage: MIDIPLAY [--FAST] file.mid [TTA0:|TTB0:]
  *        MIDIPLAY --CHECK file.mid  (no device or display access)
  *        MIDIPLAY --TEST            (CRC self-test only)
  *        MIDIVIS --DEMO             (simulated graphics, no serial or SMF)
@@ -220,7 +220,7 @@ int main(int argc, char **argv)
 {
     FILE *f;
     size_t size;
-    char device[6]="TTB0:";
+    char device[6]="TTA0:"; /* verified physical COM2 */
     unsigned int i,s;
     int result,check_only=0;
     unsigned long logical_size;
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
     if(argc==3 && (!strcmp(argv[1],"--CHECK")||!strcmp(argv[1],"--check")))check_only=1;
     if (argc<2 || argc>3 || (!check_only &&
         (!strcmp(argv[1],"--CHECK") || !strcmp(argv[1],"--check")))) {
-        fputs("Usage: MIDIPLAY [--FAST] file.mid [TTB0:|TTA0:]\n"
+        fputs("Usage: MIDIPLAY [--FAST] file.mid [TTA0:|TTB0:]\n"
               "       MIDIPLAY --TEST\n"
               "       MIDIPLAY --CHECK file.mid\n",stderr);
         return SS$_ABORT;

@@ -1,6 +1,6 @@
 # DEC AlphaStation 255 — OpenVMS 7.3 Serial MIDI Port
 
-Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3, DEC C, Roland SC-55 (GM1). Development source, not yet compiled or tested on OpenVMS.
+Native DEC C port of the TRS-80 MIDIPLAY host for the existing Pico 2 USB MIDI coprocessor. Target: OpenVMS Alpha V7.3-1, Compaq C V6.5-001, Roland SC-55 (GM1). Native player, offline DECwindows visualiser and first MIDI playback verified on physical AlphaStation 255 hardware on 6 December 2026.
 
 ## Project inspiration — CSIRAC, CSIRO and Australia's computer-music heritage
 
@@ -24,6 +24,10 @@ Historical inspiration and further reading:
 
 The CSIRAC Heritage Edition is the sole current project demo. Earlier original and Machine Room arrangements have been retired from the current tree and remain available through Git history. See [DEMO/README.md](DEMO/README.md) for the current file and build instructions.
 
+## Real hardware milestone — 6 December 2026
+
+First successful MIDIPLAY playback on the physical AlphaStation 255 at 19200 baud using COM2/TTA0:, dedicated Pico 2 USB host and SC-55. Native MIDIVIS offline bars and radial modes work on DECwindows; remote display via Xming also demonstrated. See the [commissioning results](TEST-LOGS/2026-12-06.md). Live MIDI-driven graphics and transport reliability testing are next.
+
 ## Historical OpenVMS MIDI source
 
 - [JAZZ/](JAZZ/) — original, unmodified Jazz 2.6b OpenVMS distribution and build notes; archive import is checksum-gated.
@@ -37,7 +41,7 @@ The AlphaStation 255 is our primary retro MIDI workstation platform: native Open
 
 - [WORKSTATION.md](WORKSTATION.md): development roadmap, platform responsibilities and deferred PCI USB/native VMS MIDI driver research.
 - [COMMISSIONING.md](COMMISSIONING.md): first hardware session, native build commands, serial baseline, high-speed test matrix and visualizer validation.
-- [Successful firmware CI](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47530570671): portable protocol/firmware regression tests and all four dedicated experimental baud builds passed; native VMS compile and physical tests outstanding.
+- [Successful firmware CI](https://github.com/royedmund/DEC-AlphaStation-255-VMS-7.3-Serial-Midi-Port/actions/runs/47530570671): portable protocol/firmware regression tests and all four dedicated experimental baud builds passed; Native compilation and first 19200-baud playback have since succeeded on the AlphaStation; higher speeds and live visualisation remain pending.
 
 ## Architecture
 
@@ -46,7 +50,7 @@ The AlphaStation 255 is our primary retro MIDI workstation platform: native Open
 ```
 AlphaStation 255 / MIDIPLAY.EXE
   | SYS$ASSIGN + SYS$QIOW / TTDRIVER
-  | COM1 / TTB0: DB9 RS-232, 115200 8N1 target, no flow control
+  | COM2 / TTA0: DB9 RS-232, 19200 8N1 baseline, no flow control
 MAX3232 (3.3 V) <-> Pico 2 UART1 GP4/GP5
   | USB host / LEKATO USB MIDI
   | DIN MIDI OUT
@@ -69,7 +73,7 @@ flowchart TD
     end
     A --> B
     subgraph SERIAL["PRIMARY TRANSPORT — RS-232 / Pico 2"]
-        F["COM1 / verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
+        F["COM2 / TTA0: verified VMS terminal device<br/>19200 baseline; up to 115200 experimental"]
         G["MAX3232 / dedicated AlphaStation Pico 2 firmware"]
         H["USB-MIDI adapter / DIN MIDI"]
         F <--> G <--> H
@@ -108,17 +112,23 @@ References: [V8.3 new features](https://wiki.vmssoftware.com/OpenVMS_Version_8.3
 
 ## Prepare the port
 
-COM1 (the first physical DB9 port) is the project default, normally `TTB0:` under OpenVMS Alpha V7.3 when the SRM console is set to graphics. If SRM uses a serial console, COM1 is `OPA0:` and must not be used for MIDI. From a separate console session, inspect `SHOW TERMINAL TTB0:` and `SHOW DEVICE/FULL TTB0:`. Confirm the physical mapping and that the port is unused before allocation. COM2 (`TTA0:`) is an optional alternative only. Verify actual mapping on the installed system: earlier AlphaStation manuals use different device naming. The client does not accept OPA devices.
+**COM2 (right-hand DB9, nearest the Ethernet connector) is the verified project default: `TTA0:`.** The physical pins 2–3 loopback test and first playback confirmed this mapping on OpenVMS Alpha V7.3-1. The original Digital AlphaStation 255 Family User Information manual (EK-VLLXA-UI-B01, Figure 2–2 and Table B–8) identifies COM2 as TTA0:. COM1 is not used by this project; TTB0: did not reach the connected COM2 device. The client retains explicit TTB0: selection only for independently verified dedicated hardware, and rejects OPA console devices.
+
+### Verified prototype wiring
+
+Use the 3.3 V-powered MAX3232 DB9-to-TTL module, not direct RS-232 to GPIO. With the tested module's TTL labels, connect TXD to Pico GP5 (physical pin 7, UART1 RX), RXD to GP4 (physical pin 6, UART1 TX), VCC to 3V3 OUT (pin 36), and GND to Pico GND (e.g. pin 8). DB9 signal ground is pin 5. Other module labels may differ; verify directions and cable wiring. LEKATO USB-MIDI connects to the dedicated Pico USB host, MIDI OUT to SC-55 MIDI IN. Supply USB host VBUS from a suitable single regulated 5 V source.
+
+Initial handshake timeouts and intermittent FF replies were observed before successful upload and operator-confirmed playback. Scope captures showed A5 and return activity; serial reliability, exact error/retry counts, cancellation and higher-speed testing are still outstanding. See [commissioning log](TEST-LOGS/2026-12-06.md).
 
 Record the original port configuration. With suitable privileges, allocate and configure the unused port (some qualifiers require LOG_IO or PHY_IO):
 ```
-$ ALLOCATE TTB0:
-$ SET TERMINAL TTB0: /SPEED=115200 /EIGHT_BIT /NOPARITY -
+$ ALLOCATE TTA0:
+$ SET TERMINAL TTA0: /SPEED=19200 /EIGHT_BIT /NOPARITY -
   /NOECHO /PASTHRU /NOHOSTSYNC /NOTTSYNC /NOREADSYNC -
   /NOMODEM /NOCOMMSYNC /NOAUTOBAUD /TYPE_AHEAD /NOBROADCAST
-$ SHOW TERMINAL TTB0:
+$ SHOW TERMINAL TTA0:
 ```
-Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@MIDI_ROOT:[000000]SETMIDI 115200` performs the same setup after a confirmation prompt; use matching firmware at 57600, 38400 or 19200 if necessary. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
+Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@MIDI_ROOT:[000000]SETMIDI 19200` performs the same setup after a confirmation prompt. Only test faster rates with matching firmware after repeated baseline success. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTA0: after use.
 
 ## Windows 11 deployment and first native build
 
@@ -136,7 +146,7 @@ $ @MIDI_ROOT:[000000]BUILD PLAYER
 $ @MIDI_ROOT:[000000]TEST
 ```
 
-No Pico or sound module is required for these offline tests. Once they pass, verify physical COM1 and configure it using `@MIDI_ROOT:[000000]SETMIDI 19200`. The default BUILD mode is PLAYER; VISUAL explicitly builds both executables. FTP and native execution on the actual machines are still unverified.
+No Pico or sound module is required for these offline tests. Once they pass, verify physical COM2 and configure it using `@MIDI_ROOT:[000000]SETMIDI 19200`. The default BUILD mode is PLAYER; VISUAL explicitly builds both executables. FTP deployment, native compilation and offline diagnostics have passed on the actual machines.
 
 ## Build and run
 
@@ -147,10 +157,10 @@ $ @MIDI_ROOT:[000000]BUILD PLAYER
 $ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
 $ MIDIPLAY "--TEST"
 $ MIDIPLAY "--CHECK" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
-$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTB0:
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTA0:
 $! After baseline validation on the new firmware:
 $ MIDIPLAY "--FAST" "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
-$! TTB0: is the default, so the device argument may be omitted.
+$! TTA0: is the default, so the device argument may be omitted.
 $ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
 ```
 
@@ -175,7 +185,7 @@ Both executables use the same preposted QIO receive, CRC, upload, SMF preflight 
 - MIDIPLAY.C: native QIO transport, binary RMS file access, DCL foreign command, CRC-retry state machine, progress, approximate elapsed-wall-time upload rate and playback heartbeat.
 - MIDIPROT.H: ANSI C89, explicit endian packing, CRC and SMF preflight; full parsing stays on Pico.
 - TESTPROTO.C: portable protocol vectors; `BUILD.COM` also compiles and runs the tests. `MIDIPLAY --TEST` checks CRC without serial I/O.
-- SETMIDI.COM: dedicated COM1 setup after operator confirmation.
+- SETMIDI.COM: dedicated COM2 setup after operator confirmation.
 - BUILD.COM: native C build. `@BUILD VISUAL` adds the Xlib executable.
 
 This is OpenVMS Alpha V7.3, not VAX machine code. Source uses VAX-era C89 and common VMS system services; VAX device names, speeds, headers and linkage require separate testing. Baud is configured by DCL, not auto-detected. Transfer all C/H/COM/OPT files as text, and MIDI files as exact binary.
@@ -199,7 +209,7 @@ $ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
 $ MIDIVIS "--DEMO"
 ```
 
-The demo generates synthetic MIDI pitch-band velocity patterns, exercises the same double-buffered graphics, easing, peak indicators and resize handling as live playback, and labels the window as simulated. Press 1 for bars, 2 for radial vectors, Q/Esc or close the window to exit. It does not load a MIDI file, assign TTB0:, issue serial QIO or require the Pico or sound module. No sound is generated. The ~30 FPS pacing is a target, not a measured refresh rate. If XOpenDisplay fails, run from DECterm or check the authorised DECwindows display setup. --CHECK remains a non-graphical SMF structural check.
+The demo generates synthetic MIDI pitch-band velocity patterns, exercises the same double-buffered graphics, easing, peak indicators and resize handling as live playback, and labels the window as simulated. Press 1 for bars, 2 for radial vectors, Q/Esc or close the window to exit. It does not load a MIDI file, assign a serial device, issue serial QIO or require the Pico or sound module. No sound is generated. The ~30 FPS pacing is a target, not a measured refresh rate. If XOpenDisplay fails, run from DECterm or check the authorised DECwindows display setup. --CHECK remains a non-graphical SMF structural check.
 
 Requires DECwindows Motif programming headers, a working X display and DECW$XLIBSHR. Use a graphics session or a correctly configured SET DISPLAY. On systems without DECwindows use MIDIPLAY.EXE.
 
@@ -207,7 +217,7 @@ MIDIVIS shares the file upload implementation with MIDIPLAY. Before upload it ch
 
 Asynchronous SYS$QIO preposts a complete read; its AST only publishes a flag. Foreground validates the IOSB and full frame, updates visual state and queues the next request. Exactly one outstanding response. Static IOSB/buffer lifetime extends through cancellation; no Xlib, stdio or heap calls from AST. This differs from continuously re-queuing raw MIDI because the Pico is a request/reply device, not a raw MIDI stream. A reply timeout aborts safely; no speculative cancellation after an ambiguous frame.
 
-Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resize recreates the Pixmap; all graphics calls are foreground-only. Key 1: 16 coloured pitch bars with peaks. Key 2: rotating radial vectors and dots. Q/Esc/window close requests cancellation after a complete reply. No OpenGL or sound card required. Particle physics and projected 3D are future extensions, not implemented. Native build, display and AST behaviour still require physical testing.
+Xlib draws on an off-screen Pixmap and copies to the window via XCopyArea. Resize recreates the Pixmap; all graphics calls are foreground-only. Key 1: 16 coloured pitch bars with peaks. Key 2: rotating radial vectors and dots. Q/Esc/window close requests cancellation after a complete reply. No OpenGL or sound card required. Particle physics and projected 3D are future extensions, not implemented. Native build and both offline display modes have passed locally and via Xming; live telemetry and AST behaviour during playback still require physical testing.
 
 ## Wire protocol
 

@@ -42,7 +42,7 @@ flowchart TD
     P["MIDIPLAY / MIDIVIS — native DEC C"]
     V["Proposed tVmsPicoPlayer — later GPL-compatible fork"]
     Q["OpenVMS V7.3 QIO transport"]
-    H["COM1 / MAX3232 / Pico 2"]
+    H["COM2 (TTA0:) / MAX3232 / Pico 2"]
     S["Roland SC-55 / GAIA SH-01"]
     J --> F --> P --> Q
     J -.-> V

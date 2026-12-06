@@ -17,18 +17,18 @@ $ @MIDI_ROOT:[000000]BUILD PLAYER
 $ @MIDI_ROOT:[000000]TEST
 $ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
 ```
-The default build is PLAYER; VISUAL compiles both programs. For a flat directory use @BUILD PLAYER LOCAL or @BUILD VISUAL LOCAL. DECwindows headers and DECW$XLIBSHR are needed for VISUAL. /FLOAT=G_FLOAT retains F-floating float for LIB$WAIT. Native compilation with Compaq C V6.5-001 on V7.3-1 is pending; Linux CI is not a native Alpha/OpenVMS compiler.
+The default build is PLAYER; VISUAL compiles both programs. For a flat directory use @BUILD PLAYER LOCAL or @BUILD VISUAL LOCAL. DECwindows headers and DECW$XLIBSHR are needed for VISUAL. /FLOAT=G_FLOAT retains F-floating float for LIB$WAIT. Native compilation with Compaq C V6.5-001 on V7.3-1 passed for PLAYER and VISUAL on 6 December 2026. The revised default device still needs a native rebuild; Linux CI is not a native Alpha/OpenVMS compiler.
 
-After confirming COM1 mapping and recording original modes, flash the dedicated 19200 UF2:
+After confirming COM2 (TTA0:) mapping and recording original modes, flash the dedicated 19200 UF2:
 ```text
 $ @MIDI_ROOT:[000000]SETMIDI 19200
-$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
+$ MIDIPLAY "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTA0:
 ```
 For the visualiser:
 ```text
 $ @MIDI_ROOT:[000000]BUILD VISUAL
 $ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
-$ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID"
+$ MIDIVIS "MIDI_ROOT:[DEMO.CSIRAC]ACMSDEMO.MID" TTA0:
 ```
 Run one application at a time. Match firmware speed, restore port settings and deallocate after testing. Increase baud only after baseline success. The optional "--FAST" flag selects A6/1024-byte blocks; normal A5/128 works with the same dedicated firmware. At 256 KiB, 2048 normal vs 256 fast blocks, or 87.5% fewer ACK exchanges; not eightfold wire throughput.
 
@@ -39,7 +39,7 @@ From a DECterm on the active DECwindows desktop:
 $ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
 $ MIDIVIS "--DEMO"
 ```
-Uses synthetic activity and the normal Pixmap renderer without a file, serial channel or Pico. Use 1/2 to switch modes, resize and Q/Esc/window close to exit. --CHECK does not open X11. Native demo run still pending.
+Uses synthetic activity and the normal Pixmap renderer without a file, serial channel or Pico. Use 1/2 to switch modes, resize and Q/Esc/window close to exit. --CHECK does not open X11. Both offline display modes were demonstrated on actual AlphaStation hardware; remote Xming display was also demonstrated. Live playback graphics remain pending.
 
 ## Design and diagnostics
 - MIDIPLAY.C: documented preposted asynchronous QIO receive, synchronous write, SYS$SYNCH, IOSB checks and explicit CRC retry. No speculative retry on timeout; wait for watchdog/ready.
