@@ -1,25 +1,46 @@
-$! BUILD.COM -- native DEC C build for OpenVMS Alpha V7.3.
-$! @BUILD           builds both applications (DECwindows headers required).
-$! @BUILD PLAYER    builds MIDIPLAY and TESTPROTO only.
-$! @BUILD VISUAL    builds both, same as no argument.
-$! G_FLOAT explicitly gives LIB$WAIT the expected F-floating float.
-$! No external compiler or third-party MIDI source is required.
+$! BUILD.COM - native Compaq C build, OpenVMS Alpha V7.3-1.
+$! @MIDI_ROOT:[000000]BUILD PLAYER   builds CLI and protocol test.
+$! @MIDI_ROOT:[000000]BUILD VISUAL   builds both applications.
+$! @BUILD PLAYER LOCAL              flat source directory compatibility.
+$! Defaults to PLAYER. No serial or MIDI hardware access.
 $ ON ERROR THEN EXIT $STATUS
+$ ON CONTROL_Y THEN EXIT %X0000002C
 $ mode = F$EDIT(P1,"UPCASE,TRIM")
-$ IF mode .EQS. "" THEN mode = "VISUAL"
+$ layout = F$EDIT(P2,"UPCASE,TRIM")
+$ IF mode .EQS. "" THEN mode = "PLAYER"
 $ IF mode .NES. "PLAYER" .AND. mode .NES. "VISUAL" THEN EXIT %X0000002C
-$ WRITE SYS$OUTPUT "Building native MIDIPLAY and protocol tests"
-$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT/OBJECT=MIDIPLAY.OBJ MIDIPLAY.C
-$ LINK/EXE=MIDIPLAY.EXE MIDIPLAY.OBJ
-$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT/OBJECT=TESTPROTO.OBJ TESTPROTO.C
-$ LINK/EXE=TESTPROTO.EXE TESTPROTO.OBJ
-$ RUN TESTPROTO
-$ IF mode .EQS. "PLAYER" THEN EXIT 1
-$! Recompile the shared main module with VISUAL enabled; retain CLI OBJ.
-$! MIDIVIS.OPT links the DECwindows Xlib shareable image.
-$ WRITE SYS$OUTPUT "Building native DECwindows MIDIVIS"
-$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT/DEFINE=VISUAL/OBJECT=MIDIVHOST.OBJ MIDIPLAY.C
-$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT/OBJECT=MIDIVIS.OBJ MIDIVIS.C
-$ LINK/EXE=MIDIVIS.EXE MIDIVHOST.OBJ,MIDIVIS.OBJ,MIDIVIS.OPT/OPTIONS
-$ WRITE SYS$OUTPUT "MIDIPLAY.EXE and MIDIVIS.EXE built"
+$ IF layout .NES. "" .AND. layout .NES. "LOCAL" THEN EXIT %X0000002C
+$ player = "[]"
+$ common = "[]"
+$ visual = "[]"
+$ IF layout .EQS. "LOCAL" THEN GOTO BUILD_PLAYER
+$ IF F$TRNLNM("MIDI_ROOT") .EQS. "" THEN GOTO NO_ROOT
+$ player = "MIDI_ROOT:[MIDIPLAY]"
+$ common = "MIDI_ROOT:[COMMON]"
+$ visual = "MIDI_ROOT:[MIDIVIS]"
+$BUILD_PLAYER:
+$ WRITE SYS$OUTPUT "Building MIDIPLAY and TESTPROTO"
+$ CC/VERSION
+$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT -
+ /INCLUDE_DIRECTORY=('common')/OBJECT='player'MIDIPLAY.OBJ 'player'MIDIPLAY.C
+$ LINK/EXE='player'MIDIPLAY.EXE 'player'MIDIPLAY.OBJ
+$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT -
+ /INCLUDE_DIRECTORY=('common')/OBJECT='player'TESTPROTO.OBJ 'player'TESTPROTO.C
+$ LINK/EXE='player'TESTPROTO.EXE 'player'TESTPROTO.OBJ
+$ RUN 'player'TESTPROTO.EXE
+$ IF mode .EQS. "PLAYER" THEN GOTO DONE
+$ WRITE SYS$OUTPUT "Building DECwindows MIDIVIS"
+$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT/DEFINE=VISUAL -
+ /INCLUDE_DIRECTORY=('common','visual')/OBJECT='visual'MIDIVHOST.OBJ -
+ 'player'MIDIPLAY.C
+$ CC/STANDARD=RELAXED_ANSI89/FLOAT=G_FLOAT -
+ /INCLUDE_DIRECTORY=('common','visual')/OBJECT='visual'MIDIVIS.OBJ -
+ 'visual'MIDIVIS.C
+$ LINK/EXE='visual'MIDIVIS.EXE 'visual'MIDIVHOST.OBJ, -
+ 'visual'MIDIVIS.OBJ,'visual'MIDIVIS.OPT/OPTIONS
+$DONE:
+$ WRITE SYS$OUTPUT "Native build complete: ",mode
 $ EXIT 1
+$NO_ROOT:
+$ WRITE SYS$ERROR "Define concealed MIDI_ROOT in LOGIN.COM or use @BUILD PLAYER LOCAL."
+$ EXIT %X0000002C

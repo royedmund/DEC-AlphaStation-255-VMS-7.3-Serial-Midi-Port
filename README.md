@@ -120,13 +120,31 @@ $ SHOW TERMINAL TTB0:
 ```
 Verify actual transmit/receive speed, 8 data bits, no parity, one stop bit, no flow control. `@SETMIDI 115200` performs the same setup after a confirmation prompt; use matching firmware at 57600, 38400 or 19200 if necessary. If a setting is rejected, use HELP SET TERMINAL on V7.3 and verify the resulting mode before connecting. Do not use /PERMANENT. The client does not change terminal modes. Restore the original settings and DEALLOCATE TTB0: after use.
 
+## Windows 11 deployment and first native build
+
+The operational commissioning system is OpenVMS Alpha V7.3-1 with Compaq C V6.5-001. Use FTP for deployment, Telnet for native compilation and diagnostics, and the concealed `MIDI_ROOT:` logical for project paths.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the directory map, prompted FTP login and exact binary verification.
+
+```powershell
+.\DEPLOY-VMS.ps1 -FtpHost ALPHA_IP -VmsRoot 'DISK:[ACCOUNT.MIDI]' -Plan
+.\DEPLOY-VMS.ps1 -FtpHost ALPHA_IP -VmsRoot 'DISK:[ACCOUNT.MIDI]'
+```
+
+```text
+$ @MIDI_ROOT:[000000]BUILD PLAYER
+$ @MIDI_ROOT:[000000]TEST
+```
+
+No Pico or sound module is required for these offline tests. Once they pass, verify physical COM1 and configure it using `@MIDI_ROOT:[000000]SETMIDI 19200`. The default BUILD mode is PLAYER; VISUAL explicitly builds both executables. FTP and native execution on the actual machines are still unverified.
+
 ## Build and run
 
-`@BUILD` builds both native C applications and runs TESTPROTO; `@BUILD PLAYER` builds the CLI only if DECwindows headers are not available. The original Jazz and Rosegarden kits will be built and tested unchanged before any Pico integration. Standalone MIDIPLAY and MIDIVIS remain maintained in this repository.
+`@MIDI_ROOT:[000000]BUILD PLAYER` builds the CLI and runs TESTPROTO; `@MIDI_ROOT:[000000]BUILD VISUAL` builds both native C applications. For a flat source directory use `@BUILD PLAYER LOCAL` or `@BUILD VISUAL LOCAL`. The original Jazz and Rosegarden kits will be built and tested unchanged before any Pico integration. Standalone MIDIPLAY and MIDIVIS remain maintained in this repository.
 
 ```
-$ @BUILD
-$ MIDIPLAY :== $SYS$DISK:[]MIDIPLAY.EXE
+$ @MIDI_ROOT:[000000]BUILD PLAYER
+$ MIDIPLAY :== $MIDI_ROOT:[MIDIPLAY]MIDIPLAY.EXE
 $ MIDIPLAY --TEST
 $ MIDIPLAY --CHECK "CANYON.MID"
 $ MIDIPLAY "CANYON.MID" TTB0:
@@ -165,8 +183,8 @@ This is OpenVMS Alpha V7.3, not VAX machine code. Source uses VAX-era C89 and co
 ## DECwindows visualizer — MIDIVIS.EXE
 
 ```
-$ @BUILD VISUAL
-$ MIDIVIS :== $SYS$DISK:[]MIDIVIS.EXE
+$ @MIDI_ROOT:[000000]BUILD VISUAL
+$ MIDIVIS :== $MIDI_ROOT:[MIDIVIS]MIDIVIS.EXE
 $ MIDIVIS "CANYON.MID"
 $! Optional 1 KiB upload on matching new firmware:
 $ MIDIVIS --FAST "CANYON.MID"
